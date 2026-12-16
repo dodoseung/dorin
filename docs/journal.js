@@ -54,6 +54,19 @@ const api=async data=>{
   if(!r.ok) throw Object.assign(new Error(),{status:r.status});
   return r.json();
 };
+// A single answer and the same dated archive as other completed promises.
+const isProposal=item=>item.id==='o22';
+function accepted(){
+  switchTab(true);
+  detail(shown.find(isProposal));
+}
+function accept(item){
+  if(!item.done && !busy)commit(item,{...item,done:today()},accepted);
+}
+function proposalAction(item){
+  const label=item.done?'승낙했어요':'승낙하기';
+  return `<div class="actions"><button class="primary" id="record" type="button" data-answer ${item.done?'disabled':''}>${icon('check',19)}${label}</button></div>`;
+}
 // Keep custom titles and all existing records intact. Apply the default label
 // once when reading a legacy album. The next normal save retains the change.
 let labelRule;
@@ -65,6 +78,8 @@ async function readBook(){
     if(item?.title===rule.from)item.title=rule.to;
     book.album.picnicTitle=true;
   }
+  const proposal=book.album.items.find(isProposal);
+  if(proposal)proposal.art=22;
   return book;
 }
 async function storedBook(){
@@ -87,7 +102,10 @@ async function writeBook(next,rev){
     localStorage.setItem(storageKey,JSON.stringify({revision:rev+1,album:next}));
     return rev+1;
   }
-  const payload=await encrypt(next);
+  // Older open tabs only know the first 21 drawings. They can show a letter
+  // until reload without trying to animate a missing frame.
+  const items=next.items.map(i=>isProposal(i)?{...i,art:null}:i);
+  const payload=await encrypt({...next,items});
   if(payload.length>1500000) throw Object.assign(new Error(),{status:413});
   return (await api({revision:rev,payload})).revision;
 }
@@ -103,6 +121,7 @@ async function refresh(){
     const current=await readBook();
     if(!busy && current.revision>revision){
       album=current.album;revision=current.revision;draw();
+      if($('#sheet[open] [data-answer]:not(:disabled)')&&album.items.some(i=>isProposal(i)&&i.done))accepted();
     }
     connection(true);
   }catch{connection(false)}
@@ -350,7 +369,7 @@ function start(){
     if(b.dataset.action==='new'){edit();return}
     if(b.dataset.action==='back'){switchTab(false);return}
     const item=album.items.find(i=>i.id===b.dataset.id);if(!item)return;
-    if(b.dataset.action==='check')item.done?restore(item):finish(item);
+    if(b.dataset.action==='check'&&!isProposal(item))item.done?restore(item):finish(item);
     else detail(item);
   };
   $('#cards').onclick=$('#blank').onclick=handleClick;
@@ -408,7 +427,7 @@ function draw(){
       <span class="caption"><span class="meta">${catLabel(i.cat)}${i.done?`<time datetime="${i.done}">${dateText(i.done)}</time>`:''}</span>
       <strong>${esc(i.title)}</strong>${listView&&(i.memo||i.body)?`<span class="summary">${esc((archive&&i.memo)||i.body)}</span>`:''}</span>
     </button>
-    <button class="mark ${i.done?'marked':''}" data-id="${esc(i.id)}" data-action="check" aria-label="${esc(i.title)} ${i.done?'완료 취소':'완료'}" title="${i.done?'완료 취소':'완료'}"><span>${icon('check',17)}</span></button>
+    ${isProposal(i)?'':`<button class="mark ${i.done?'marked':''}" data-id="${esc(i.id)}" data-action="check" aria-label="${esc(i.title)} ${i.done?'완료 취소':'완료'}" title="${i.done?'완료 취소':'완료'}"><span>${icon('check',17)}</span></button>`}
   </article>`).join('');
   hydratePictures();
 
@@ -467,10 +486,10 @@ function detail(item){
       </div>
       <button id="readMore" type="button" aria-controls="storyCopy" aria-label="아래 내용 읽기" hidden>${icon('down',17)}</button>
     </div>
-    <div class="actions"><button class="ghost" id="edit">${icon('pen',17)}수정</button>
+    ${isProposal(item)?proposalAction(item):`<div class="actions"><button class="ghost" id="edit">${icon('pen',17)}수정</button>
     ${item.done?`<button class="primary" id="record">기록 수정</button>`:`<button class="primary" id="record">${icon('check',19)}완료하기</button>`}
     ${trashButton}
-    </div>${item.done?'<button class="sub" id="undo">약속으로 되돌리기</button>':''}
+    </div>${item.done?'<button class="sub" id="undo">약속으로 되돌리기</button>':''}`}
   </div>`,'detail');
   layout?.place?.(shown.indexOf(item)+1,shown.length);
   if(item.art)field.film($('.theater canvas'),item.art);
@@ -485,13 +504,17 @@ function detail(item){
   copyObserver.observe($('#heading'));
   copyObserver.observe($('.letter',copy));
   syncReading();
-  $('#trash').onclick=()=>removeItem(item,()=>{
-    detail(item);
-    $('#trash').focus();
-  });
-  $('#edit').onclick=()=>edit(item);
-  $('#record').onclick=()=>finish(item);
-  if(item.done)$('#undo').onclick=()=>restore(item);
+  if(isProposal(item)){
+    $('#record').onclick=()=>accept(item);
+  }else{
+    $('#trash').onclick=()=>removeItem(item,()=>{
+      detail(item);
+      $('#trash').focus();
+    });
+    $('#edit').onclick=()=>edit(item);
+    $('#record').onclick=()=>finish(item);
+    if(item.done)$('#undo').onclick=()=>restore(item);
+  }
   if(canMove){
     const shift=dir=>{const i=shown.findIndex(e=>e.id===item.id);detail(shown[(i+dir+shown.length)%shown.length])};
     $('#prev').onclick=()=>shift(-1);$('#next').onclick=()=>shift(1);
@@ -499,7 +522,7 @@ function detail(item){
     const swipe=$('.theater .big, .theater .stationery');
     swipe.ontouchstart=e=>first=e.touches[0];
     swipe.ontouchend=e=>{
-      if(!first||!e.changedTouches.length)return;
+      if(busy||!first||!e.changedTouches.length)return;
       const dx=e.changedTouches[0].clientX-first.clientX,dy=e.changedTouches[0].clientY-first.clientY;
       if(Math.abs(dx)>48&&Math.abs(dx)>2*Math.abs(dy)){e.preventDefault();shift(dx<0?1:-1)}
     };

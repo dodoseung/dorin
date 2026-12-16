@@ -47,10 +47,10 @@ test('publish only the static app and encrypted artwork', () => {
     }
   }
   assert.deepEqual(found.sort(), publicFiles.slice().sort())
-  for (let i = 1; i <= 21; i++) {
+  for (let i = 1; i <= 22; i++) {
     for (const kind of ['act', 'sm']) assert(names.includes(folders[0] + '/' + kind + i + '.bin'))
   }
-  assert.equal(ivs.size, 97)
+  assert.equal(ivs.size, 99)
 })
 
 test('client uses relative paths and a fixed API with no browser credentials', () => {
@@ -144,4 +144,35 @@ test('first QR visit keeps this tab separate from automatic reopening', async ()
     assert.equal(outcome.storageWarning, '')
     assert.deepEqual(writes, [[persistent ? 'put' : 'tab', wrapped]])
   }
+})
+
+test('the final illustration has one answer and archives only after acceptance', () => {
+  const js = text('journal.js')
+  const actions = js.slice(js.indexOf('const isProposal='), js.indexOf('let labelRule;'))
+  const commits = []
+  const ctx = vm.createContext({
+    icon: () => '', busy: false, today: () => '2026-01-01',
+    commit: (prev, next) => commits.push({prev, next})
+  })
+  const {isProposal, accept, proposalAction} = vm.runInContext(
+    actions + '\n;({isProposal, accept, proposalAction})', ctx)
+  const entry = {id:'o22', art:22, done:''}
+  assert(!isProposal({id:'o21',art:21}))
+  assert(isProposal(entry))
+  const panel = proposalAction(entry)
+  assert.equal(panel.match(/<button/g)?.length, 1)
+  assert.match(panel, /승낙하기/)
+  assert.doesNotMatch(panel, /disabled|수정|삭제|완료하기/)
+  ctx.busy = true
+  accept(entry)
+  assert.equal(commits.length, 0)
+  ctx.busy = false
+  accept(entry)
+  assert.equal(commits.length, 1)
+  const [{prev, next}] = commits
+  assert.equal(prev, entry)
+  assert.deepEqual({...next}, {...entry, done:'2026-01-01'})
+  assert.match(proposalAction(next), /disabled[^>]*>승낙했어요/)
+  accept(next)
+  assert.equal(commits.length, 1)
 })

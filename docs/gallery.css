@@ -374,3 +374,5 @@ body[data-design=print]{--edge:clamp(32px,4.8vw,116px);--nav:114px}
   [data-design=print] #sheet.detail .inside{padding-block:.85rem}
   [data-design=print] #sheet.detail .actions{margin-top:.75rem}
 }
+
+#sheet.detail .actions [data-answer]:disabled{background:#393633;color:#fff;opacity:1;cursor:default}
