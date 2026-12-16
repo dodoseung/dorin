@@ -90,6 +90,30 @@
     const tile=surface(W,H),c=tile.getContext('2d');
     c.imageSmoothingQuality='high';
     c.drawImage(img,r.x*sx,r.y*sy,r.w*sx,r.h*sy,(r.ax-a.left)*sx,(r.ay-a.top)*sy,r.w*sx,r.h*sy);
+    if(id===8&&j===0){
+      // Keep the closed doors and joined hands. Register the groom to the second pose.
+      const stance=cel(img,id,1);
+      const left=r.x-r.ax+a.left,top=r.y-r.ay+a.top;
+      c.save();
+      c.scale(sx,sy);
+      c.save();
+      c.clip(new Path2D('M101 71H226V147L211 157 204 210V222H227V319L211 390 205 440 201 452 227 470V490H101Z'));
+      c.clearRect(0,0,512,512);
+      c.drawImage(stance,0,0,512,512);
+      // The newly visible strip of door beside his ankle ends at the hem.
+      c.clip(new Path2D('M200 384H216V445L201 453 198 458 191.5 454 191 435Z'));
+      c.clearRect(189,382,30,78);
+      c.drawImage(img,(left+139)*sx,(top+384)*sy,5*sx,76*sy,190,384,22,76);
+      c.restore();
+
+      // Extend the door trim behind his arm, then angle the sleeve around the cuff.
+      c.drawImage(img,(left+215)*sx,(top+139)*sy,18*sx,11*sy,215,147,18,94);
+      const lean=10/(270-156);
+      c.transform(1,0,lean,1,-270*lean,0);
+      c.clip(new Path2D('M211 144L226 156 230 171 232 214 237 231 246 266 242 274 225 277 221 263 211 226 208 213 212 194Z'));
+      c.drawImage(img,r.x*sx,r.y*sy,r.w*sx,r.h*sy,r.ax-a.left,r.ay-a.top,r.w,r.h);
+      c.restore();
+    }
     const anchor=0;
     if(j!==anchor){
       // Copy the static part from a single cel with pixel-aligned boundaries
