@@ -34,7 +34,8 @@
     19:[forward,182,640,1040],
     20:[returnGesture,213,850,985],
     21:[returnGesture,185,660,810],
-    22:[[0],1000,0,0],
+    // Look up, offer the ring, hold the pose and lower the box slowly.
+    22:[returnGesture,[440,185,175,190,240,1710,295,230,220,260],0,0],
     // Raise both arms, linger on the cheer, then lower them more gently.
     23:[returnGesture,[320,175,145,145,185,1170,225,210,210,245],0,0]
   };
@@ -74,7 +75,7 @@
   }
   // Every drawing is placed in a 512-unit square. The atlas records the source
   // rectangle and its measured offset from the scene's stationary landmarks.
-  const lockBelow={"3":248,"4":307,"5":205,"6":393,"10":376,"11":445,"12":200,"13":312,"15":296,"16":306,"18":310,"19":248,"20":405,"21":317,"23":262};
+  const lockBelow={"3":248,"4":307,"5":205,"6":393,"10":376,"11":445,"12":200,"13":312,"15":296,"16":306,"18":310,"19":248,"20":405,"21":317,"22":328,"23":262};
   const strips=new WeakMap();
   function surface(w,h){
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;return canvas;
@@ -134,6 +135,7 @@
         still(0,371,77);still(190,323);
         if(j===3)still(181,151,212,331);
       }else if(id===21)still(401,0);
+      else if(id===22)still(274,0,512,328);
       else if(id===23){
         // Keep the bouquet and bow still, following the slope of her forearm.
         still(285,166,335,170);still(282,170,344,189);
@@ -187,6 +189,11 @@
     ctx.imageSmoothingQuality='high';
     if(!mix){
       ctx.drawImage(tile,x,y,W,H);
+      // The stone catches the light as the open box reaches its highest point.
+      if(id===22&&j>=4){
+        const [rx,ry]=j===5?[240.5,149]:[229,157.5];
+        gleam(ctx,x+rx*W/512,y+ry*H/512,W*.84,j===5 ? .96 : .45);
+      }
       if(id===23)engagementRing(ctx,j,x,y,W,H);
       return;
     }
@@ -195,7 +202,6 @@
     ctx.drawImage(cel(img,id,0),x,y,W,H);ctx.restore();
   }
   function sheetAlpha(image,number){
-    if(number===22)return image;
     // Treat the translucent paper in these cels as a matte at render time.
     const stops=({"1":[117,219],"2":[70,226],"3":[227,247]})[number]||[4,251];
     if(!stops)return image;
@@ -210,7 +216,7 @@
   // Average crown-to-chin distance of the two people in the first cel, in atlas pixels.
   // Keep the scale fixed through the sequence, even when someone bends down.
   const heads=[0,64,80,87,66.5,72,89,69,63,63,88,78,63,86,63,84,86,60,93,85,86,68,65,65];
-  const representative=n=>({2:.84,3:1.22,7:1.60,8:2.21,9:1.77,12:2.65,17:2.03,18:2.45,20:1.96,23:1.4})[n]||0;
+  const representative=n=>({2:.84,3:1.22,7:1.60,8:2.21,9:1.77,12:2.65,17:2.03,18:2.45,20:1.96,22:1.7,23:1.4})[n]||0;
   // Unillustrated promises use stationery, with no image request or animation loop.
   const letter=`<svg xmlns="http://www.w3.org/2000/svg" class="promiseLetter" viewBox="0 0 260 220" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
     <ellipse cx="131" cy="166" rx="63" ry="4" fill="#805a37" opacity=".07"/>
@@ -377,10 +383,7 @@
       if(!m||!m.c.isConnected)return;
       const w=m.c.clientWidth,h=m.c.clientHeight;
       if(w<1||h<1)return;
-      const phase=((stageTime+4.55)%5.8)/5.8;
-      const shine=m.id===22&&!heroPaused&&phase<.24?
-        ease(phase<.10?phase/.10:(.24-phase)/.14):0;
-      const frame=frameNumber(m.id,stageTime)+shine;
+      const frame=frameNumber(m.id,stageTime);
       if(!dirty&&!m.still&&m.frame===frame)return;
       m.frame=frame;
       const ctx=bitmap(m.c,w,h,cl(1440/w,1,2));
@@ -390,22 +393,10 @@
           ctx.drawImage(m.art,0,0,w,h);
           window.StoryAir?.painting(ctx,id,stageTime,w,h);
         }
-      }else{
-        if(m.actor){
-
-          if(id===22){
-            const size=min(w*.81,h*.86);
-            ctx.imageSmoothingQuality='high';
-            const left=(w-size)/2,top=(h-size)/2;
-            ctx.drawImage(m.actor,left,top,size,size);
-            const [rx,ry]=[.4537,.326];
-            gleam(ctx,left+rx*size,top+ry*size,size,shine);
-          }else{
-            const head=min(w/9.0,h/9.15);
-            const hh=head*512/heads[id],ww=head*512/heads[id];
-            renderPair(ctx,m.actor,id,stageTime,w/2,h*.5+hh*.5+(h-hh)*.065,ww,hh);
-          }
-        }
+      }else if(m.actor){
+        const head=min(w/9.0,h/9.15);
+        const size=head*512/heads[id];
+        renderPair(ctx,m.actor,id,stageTime,w/2,h*.5+size*.5+(h-size)*.065,size,size);
       }
       m.c.classList.toggle('shown',Boolean(m.still?m.art:m.actor));
     }
@@ -415,7 +406,8 @@
       const accepting=id===23&&movie?.id===22&&movie.c===canvas;
       if(reset){
         heroPaused=preference.matches;
-        stageTime=id===12||(id===23&&!heroPaused)?0:representative(id);
+        const beginsAtRest=id===12||(!heroPaused&&(id===22||id===23));
+        stageTime=beginsAtRest?0:representative(id);
       }
       movie={c:canvas,id,still,accepting,actor:null,art:null};
       canvas.closest('.theater')?.classList.toggle('original',still);
@@ -435,7 +427,8 @@
       if(!dirty&&((showMovie?heroPaused:paused||shell.hidden)||now-last<(showMovie?32:49))){if(now-last>90)last=now;return;}
       const dt=min(.08,(now-last)/1000);last=now;
       if(showMovie){
-        if(movie.id===23&&!movie.still&&!movie.actor){dirty=false;return}
+        // Waiting for the sheet must not skip any part of the gesture.
+        if((movie.id===22||movie.id===23)&&!movie.still&&!movie.actor){dirty=false;return}
         if(!heroPaused)stageTime=movie.accepting?min(stageTime+dt,representative(23)):stageTime+dt;
         if(!heroPaused||dirty)paintMovie();
       }else if(!shell.hidden&&(!paused||dirty)){

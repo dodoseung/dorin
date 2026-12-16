@@ -50,8 +50,10 @@ test('publish only the static app and encrypted artwork', () => {
   for (let i = 1; i <= 23; i++) {
     for (const kind of ['act', 'sm']) assert(names.includes(folders[0] + '/' + kind + i + '.bin'))
   }
-  for (const kind of ['act', 'sm']) assert(names.includes(folders[0] + '/' + kind + '23v2.bin'))
-  assert.equal(ivs.size, 103)
+  for (const art of [22, 23]) {
+    for (const kind of ['act', 'sm']) assert(names.includes(folders[0] + '/' + kind + art + 'v2.bin'))
+  }
+  assert.equal(ivs.size, 105)
 })
 
 test('client uses relative paths and a fixed API with no browser credentials', () => {
@@ -217,23 +219,25 @@ test('rapid taps restore an open card, separate taps or control clicks do not', 
   assert.equal(times,1)
 })
 
-test('the accepted proposal animates six cels and rests on the raised hands', () => {
-  const ctx = vm.createContext({window:{}})
-  vm.runInContext(text('frames.js'), ctx)
-  const {frames, width, height} = ctx.window.StoryFrames[23]
-  assert.equal(frames.length, 6)
-  assert.equal(new Set(frames.map(r => [r.x, r.y].join(','))).size, 6)
-  for (const r of frames) {
-    assert(r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height)
-    assert(r.ax >= 0 && r.ay >= 0 && r.ax + r.w <= 512 && r.ay + r.h <= 512)
-  }
-  const world = text('world.js').replace('window.StoryField={', 'window.StoryField={sample,cycles,')
-  vm.runInContext(world, ctx)
-  const {sample,cycles,representative} = ctx.window.StoryField
-  const {steps,length} = cycles[23]
-  assert.deepEqual(Array.from(steps, s => s.j), [0,1,2,3,4,5,4,3,2,1])
-  assert(steps.every(s => s.end > s.start))
-  assert(steps[5].start < 3000 && steps[5].end - steps[5].start > 900)
-  assert.equal(sample(23, representative(23)).j, 5)
-  assert.equal(sample(23, (length + 1) / 1000).j, 0)
-})
+for (const [art, pose] of [[22, 'offering the ring'], [23, 'raising both hands']]) {
+  test('proposal shows six cels and rests on the pose of ' + pose, () => {
+    const ctx = vm.createContext({window:{}})
+    vm.runInContext(text('frames.js'), ctx)
+    const {frames, width, height} = ctx.window.StoryFrames[art]
+    assert.equal(frames.length, 6)
+    assert.equal(new Set(frames.map(r => [r.x, r.y].join(','))).size, 6)
+    for (const r of frames) {
+      assert(r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height)
+      assert(r.ax >= 0 && r.ay >= 0 && r.ax + r.w <= 512 && r.ay + r.h <= 512)
+    }
+    const world = text('world.js').replace('window.StoryField={', 'window.StoryField={sample,cycles,')
+    vm.runInContext(world, ctx)
+    const {sample,cycles,representative} = ctx.window.StoryField
+    const {steps,length} = cycles[art]
+    assert.deepEqual(Array.from(steps, s => s.j), [0,1,2,3,4,5,4,3,2,1])
+    assert(steps.every(s => s.end > s.start))
+    assert(steps[5].start < 3000 && steps[5].end - steps[5].start > 900)
+    assert.equal(sample(art, representative(art)).j, 5)
+    assert.equal(sample(art, (length + 1) / 1000).j, 0)
+  })
+}
