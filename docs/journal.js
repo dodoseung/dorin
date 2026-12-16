@@ -70,14 +70,14 @@ function showMovedItem(item){
 }
 function complete(item){
   if(item.done||busy)return;
-  const until=performance.now()+3000;
+  const until=performance.now()+5000;
   const next={...item,done:today()};
   return commit(item,next,async()=>{
     const button=$('#record');
     const special=isProposal(item);
     button.innerHTML=icon('check',19)+(special?'승낙했어요':'완료했어요');
     if(special)field.film($('.theater canvas'),proposalArt(next));
-    // Network time counts toward the three seconds. Never close on a failed save.
+    // Count from the tap, including network time. Never close on a failed save.
     await new Promise(resolve=>setTimeout(resolve,Math.max(0,until-performance.now())));
     showMovedItem(next);
   });

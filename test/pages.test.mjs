@@ -149,7 +149,7 @@ test('first QR visit keeps this tab separate from automatic reopening', async ()
   }
 })
 
-test('one answer, two illustrations and automatic archiving after three seconds', async () => {
+test('one answer, two illustrations and automatic archiving after five seconds', async () => {
   const js = text('journal.js')
   const actions = js.slice(js.indexOf('const isProposal='), js.indexOf('let labelRule;'))
   const commits = [], archived = [], films = [], timers = []
@@ -185,7 +185,7 @@ test('one answer, two illustrations and automatic archiving after three seconds'
   assert.equal(proposalArt(next),23)
   assert.deepEqual(films,[23])
   assert.equal(archived.length,0)
-  assert.equal(timers[0].ms,3000)
+  assert.equal(timers[0].ms,5000)
   timers[0].fn()
   await pending
   assert.deepEqual(archived,[true])
@@ -197,7 +197,7 @@ test('one answer, two illustrations and automatic archiving after three seconds'
   assert.deepEqual(archived,[true,false])
   const ordinary = complete({id:'o1',art:1,done:'',memo:'test'})
   assert.equal(archived.length,2)
-  assert.equal(timers[1].ms,3000)
+  assert.equal(timers[1].ms,5000)
   timers[1].fn()
   await ordinary
   assert.deepEqual(archived,[true,false,true])
