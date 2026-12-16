@@ -259,6 +259,43 @@
     spill(center,423,119,45,'#f2fbff',.36);
     ctx.restore();
   }
+  function spicyBite(ctx,j,x,y,w,h){
+    // Both faces are fixed in the first cel. Let his mouth open as he fans it.
+    const breath=ease(j/5);
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(w/512,h/512);
+    function mouth(cx,cy,angle,depth,tint,arch){
+      ctx.save();
+      ctx.translate(cx,cy);
+      ctx.rotate(angle);
+      const wash=ctx.createRadialGradient(0,2,1,0,2,10);
+      wash.addColorStop(0,'#e7534170');
+      wash.addColorStop(1,'#ed786000');
+      ctx.fillStyle=wash;
+      ctx.globalAlpha*=tint;
+      ctx.fillRect(-10,-8,20,20);
+      ctx.beginPath();
+      ctx.moveTo(-7.6,-.1);
+      ctx.bezierCurveTo(-5.5,1.6,-3,arch,0,arch);
+      ctx.bezierCurveTo(3,arch,5.4,1.5,7.6,0);
+      ctx.bezierCurveTo(3.8,depth,-4.2,depth+.4,-7.6,-.1);
+      const coral=ctx.createLinearGradient(0,0,0,depth*.8);
+      coral.addColorStop(0,'#883e33');
+      coral.addColorStop(.48,'#be4b3d');
+      coral.addColorStop(1,'#f88e77');
+      ctx.fillStyle=coral;
+      ctx.fill();
+      ctx.strokeStyle='#8e4937';
+      ctx.lineWidth=.9;
+      ctx.lineJoin='round';
+      ctx.stroke();
+      ctx.restore();
+    }
+    mouth(219.2,97.2,.26,4.8+1.65*breath,.94,.55-breath*1.3);
+    mouth(315.7,109.9,.30,5.95,.65,1.22);
+    ctx.restore();
+  }
   // Each cel contains the complete illustration, including the setting.
   // Only the cut back to the start of a one-way action uses a brief dissolve.
   function renderPair(ctx,img,id,t,center,floor,W,H){
@@ -268,6 +305,7 @@
     ctx.imageSmoothingQuality='high';
     if(!mix){
       ctx.drawImage(tile,x,y,W,H);
+      if(id===3)spicyBite(ctx,j,x,y,W,H);
       // The stone catches the light as the open box reaches its highest point.
       if(id===22&&j>=4){
         const [rx,ry]=j===5?[240.5,149]:[229,157.5];
