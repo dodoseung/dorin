@@ -24,6 +24,17 @@ node scripts/backup.mjs /ABSOLUTE/PATH/TO/backup.json
 
 주기적으로 실행할 때는 Node와 스크립트의 경로도 절대 경로로 지정합니다. `created`는 새 파일 저장, `unchanged`는 기존 파일 검증 성공을 뜻합니다. Mac이 꺼져 있거나 iCloud 동기화가 중지되면 최신 사본이 다른 기기에 없을 수 있습니다. 마지막으로 성공한 버전을 정기적으로 확인합니다.
 
+## 이 Mac의 예약 백업
+
+사용자 LaunchAgent `kr.doring.backup`이 로그인 시와 한 시간 간격으로 실행됩니다. 암호화된 사본은 `~/Library/Application Support/Doring/Backups`에 있습니다. 이전 시점의 iCloud 사본은 별도로 보관합니다. 예약 작업은 `runtime/scripts/backup.mjs`에 복사한 버전으로 실행합니다. 설정과 로그를 다른 사람에게 보내거나 저장소에 올리지 않습니다.
+
+```sh
+launchctl print "gui/$(id -u)/kr.doring.backup"
+tail -n 3 "$HOME/Library/Application Support/Doring/backup.log"
+```
+
+마지막 종료 코드가 0인지 확인합니다. 서버에 장애가 있거나 Mac이 꺼져 있다면 다음 성공 시점에 서버의 최신 암호문을 저장합니다. 두 백업 사이에 바뀐 모든 버전이 저장되지는 않습니다.
+
 ## 복구
 
 1. 서버가 일시적으로 응답하지 않으면 먼저 연결 복구를 기다립니다. 장애만으로 과거 기록을 쓰지 않습니다.
