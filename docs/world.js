@@ -77,10 +77,39 @@
   }
   // Every drawing is placed in a 512-unit square. The atlas records the source
   // rectangle and its measured offset from the scene's stationary landmarks.
-  const lockBelow={"3":248,"4":307,"5":205,"6":393,"10":376,"11":445,"12":200,"13":312,"15":296,"16":306,"18":310,"19":248,"20":405,"21":317,"22":328,"23":262};
+  const lockBelow={"3":248,"4":307,"5":205,"6":393,"10":376,"11":445,"12":200,"13":312,"15":296,"16":306,"18":310,"19":248,"21":317,"22":328,"23":262};
   const strips=new WeakMap();
   function surface(w,h){
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;return canvas;
+  }
+  // Register the sleeve at the waist. Trace the reach of the hand and egg
+  // in each pose so the rest of the towel, face and collar stay in place.
+  const saunaArms=[
+    null,
+    [0,0,'M10 138H131L137 199 119 220 126 261 142 245Q177 209 198 229L201 271 158 309 113 327 100 336H10Z'],
+    [0,0,'M10 145H143L150 161 157 167 191 163 199 174 207 185 201 215 148 275 108 338H10Z'],
+    [0,0,'M10 144H107L137 127 143 121 153 116 166 115 180 136 169 167 148 186 145 200 128 261 110 319H10Z'],
+    [2,2,'M10 130L97 116 109 103 126 90Q158 53 164 86L167 100 157 112 148 122 138 150 139 163 125 224 116 277 105 313H10Z'],
+    [6,2,'M10 0H191L185 38Q180 54 166 54L146 61 135 71 116 75 98 112 93 127 134 138 145 163 135 189 144 281 157 342 105 319H10Z']
+  ];
+  function saunaGesture(c,img,a,j,sx,sy){
+    c.drawImage(cel(img,20,0),0,0);
+    c.scale(sx,sy);
+    // Clear the resting sleeve and forearm up to the edge of the knee.
+    c.save();
+    c.clip(new Path2D('M10 156H125L129 177 106 223 109 358 77 366 10 361Z'));
+    c.clearRect(0,0,150,370);
+    c.restore();
+    function layer(pose,dx,dy,outline){
+      const f=a.frames[pose];
+      c.save();
+      c.clip(new Path2D(outline));
+      c.drawImage(img,f.x*sx,f.y*sy,f.w*sx,f.h*sy,f.ax-a.left+dx,f.ay-a.top+dy,f.w,f.h);
+      c.restore();
+    }
+    // The fourth pose shows the empty lap and the shirt behind the resting hand.
+    layer(3,0,0,'M10 300H108Q150 307 161 260L193 337 211 358 187 384 155 399 144 413 98 389 60 377 40 365H10Z');
+    layer(j,...saunaArms[j]);
   }
   function cel(img,id,j,roll=0){
     let list=strips.get(img);
@@ -91,6 +120,10 @@
     const W=Math.round(512*sx),H=Math.round(512*sy);
     const tile=surface(W,H),c=tile.getContext('2d');
     c.imageSmoothingQuality='high';
+    if(id===20&&j!==0){
+      saunaGesture(c,img,a,j,sx,sy);
+      return list[key]=tile;
+    }
     c.drawImage(img,r.x*sx,r.y*sy,r.w*sx,r.h*sy,(r.ax-a.left)*sx,(r.ay-a.top)*sy,r.w*sx,r.h*sy);
     if(id===8&&j===0){
       // Keep the closed doors and joined hands. Register the groom to the second pose.
@@ -151,15 +184,6 @@
         still(258,181,320,200);
       }else if(id===19){
         still(0,0,245,225);still(0,225,226);still(312,229,381);
-      }else if(id===20){
-        // The towel and eyes stay still while the egg rises past his temple.
-        still(205,0);still(184,69,216,158);
-        if(j<3)still(0,0,512,158);
-        if(j!==5)still(0,0,512,58);
-        if(j>2)still(0,344,512,405,2);
-        if(j>=4){still(143,158,512,344);still(0,302,139,344,3)}
-        still(0,371,77);still(190,323);
-        if(j===3)still(181,151,212,331);
       }else if(id===21)still(401,0);
       else if(id===22)still(274,0,512,328);
       else if(id===23){
