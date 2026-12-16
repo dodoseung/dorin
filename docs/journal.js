@@ -686,12 +686,10 @@ async function wrappedLink(value){
 }
 function chooseStorage(){
   return new Promise(resolve=>{
-    root.innerHTML=`<h1 class="entryBrand">Doring</h1><section class="locked" id="storageChoice">
-      <h2>이 브라우저에 연결을 저장할까요?</h2>
-      <p>저장하면 다음부터 링크 없이 열 수 있어요.<br>이 브라우저를 함께 쓰는 사람과 같은 도메인의 다른 웹페이지도 기록을 볼 수 있어요.</p>
-      <button class="primary" id="once">이번만 열기</button>
-      <button class="ghost" id="remember">연결 저장하고 열기</button>
-      <p class="storageHelp">탭을 복원하면 기록장이 다시 열릴 수 있어요. 공용 기기에서는 사용 후 QR 코드 메뉴에서 기록장을 닫아 주세요.</p>
+    root.innerHTML=`<h1 class="entryBrand">Doring</h1><section class="locked" id="storageChoice" aria-labelledby="openQuestion">
+      <h2 id="openQuestion">도링을 열어볼까요?</h2>
+      <button class="primary" id="once" aria-description="이 탭에서만 열어요. 탭을 복원하면 다시 열릴 수 있어요.">이번만 열기</button>
+      <button class="ghost" id="remember" aria-description="이 브라우저에 연결을 저장해요. 함께 쓰는 사람과 같은 도메인의 다른 페이지에서도 열 수 있어요.">항상 열기</button>
     </section>`;
     $('#once').onclick=()=>resolve(false);
     $('#remember').onclick=()=>resolve(true);

@@ -77,3 +77,34 @@ test('QR generation supports the original and Pages links with a throwaway key',
     assert(ctx.CardQR.svg(link).startsWith('<svg'))
   }
 })
+
+test('first QR visit keeps this tab separate from automatic reopening', async () => {
+  const js = text('journal.js')
+  const prompt = js.slice(js.indexOf('function chooseStorage()'), js.indexOf('function restart()'))
+  const save = js.slice(js.indexOf('let storageWarning='), js.indexOf('if(preview)draft=state'))
+  for (const [button, persistent] of [['#once', false], ['#remember', true]]) {
+    const root = {}, buttons = { '#once': { focus() {} }, '#remember': {} }
+    const writes = [], wrapped = {}
+    // Run the app's own choice and storage branches with no browser or network access.
+    const result = vm.runInNewContext(`${prompt}
+      (async () => {
+        let remembered=false
+        ${save}
+        return {remembered, storageWarning}
+      })()`, {
+      root, $: id => buttons[id], secret: {}, temporary: null, devices: null, local: false,
+      wrappedLink: async () => wrapped, location: new URL(pages),
+      history: { replaceState: state => writes.push(['tab', state.doringOnce]) },
+      linkStore: (action, value) => writes.push([action, value])
+    })
+    assert.match(root.innerHTML, /도링을 열어볼까요\?/)
+    assert.match(root.innerHTML, /id="once"[^>]*>이번만 열기<\/button>/)
+    assert.match(root.innerHTML, /id="remember"[^>]*>항상 열기<\/button>/)
+    assert.equal(writes.length, 0)
+    buttons[button].onclick()
+    const outcome = await result
+    assert.equal(outcome.remembered, persistent)
+    assert.equal(outcome.storageWarning, '')
+    assert.deepEqual(writes, [[persistent ? 'put' : 'tab', wrapped]])
+  }
+})

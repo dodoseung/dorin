@@ -14,7 +14,7 @@
 
   // Preserve the original runtime order, including the preview layout before the journal.
   const scripts = ['./qr.js', './frames.js?v=rearseat18', './air.js', './world.js?v=promises24',
-    './' + sheet + '.js?v=views27', './journal.js?v=pages1'];
+    './' + sheet + '.js?v=views27', './journal.js?v=pages2'];
   function loadNext() {
     if (!scripts.length) return;
     const script = document.createElement('script');
