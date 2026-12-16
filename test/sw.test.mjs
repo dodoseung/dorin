@@ -88,7 +88,7 @@ test('the proposal is available before the rest of the encrypted artwork, includ
   assert(app.requests.includes(root+folder+'/act1.bin?v=hairE29'))
   for(const kind of ['sm','act']){
     assert(app.requests.includes(root+folder+'/'+kind+'3.bin?v=smileC1'))
-    assert(app.requests.includes(root+folder+'/'+kind+'18.bin?v=classic2'))
+    assert(app.requests.includes(root+folder+'/'+kind+'18.bin?v=classic3'))
     assert(app.requests.includes(root+folder+'/'+kind+'19.bin?v=agu1'))
   }
   app.disconnect()

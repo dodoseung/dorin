@@ -229,20 +229,26 @@ test('rapid taps restore an open card, separate taps or control clicks do not', 
   assert.equal(times,1)
 })
 
-test('the six movie-night drawings hold their painted light until the next pose', () => {
+test('movie night plays exactly the six complete drawings, including their individual TV reflections', () => {
   const ctx = vm.createContext({window:{}})
+  vm.runInContext(text('frames.js'), ctx)
   vm.runInContext(
-    text('world.js').replace('window.StoryField={', 'window.StoryField={sample,cycles,frameNumber,'), ctx)
-  const {sample, cycles, frameNumber} = ctx.window.StoryField
+    text('world.js').replace('window.StoryField={', 'window.StoryField={sample,cycles,frameNumber,lockBelow,'), ctx)
+  const {sample, cycles, frameNumber, lockBelow, sheetAlpha} = ctx.window.StoryField
   const {steps, length} = cycles[18]
+  const {frames, left, top} = ctx.window.StoryFrames[18]
+  assert.equal(lockBelow[18], undefined)
+  assert.equal(sheetAlpha(frames, 18), frames)
+  assert.equal(frames.length, 6)
+  assert.deepEqual([left,top], [0,0])
   assert.deepEqual(Array.from(steps, s => s.j), [0,1,2,3,4,5])
-  for (const {start, j} of steps) {
-    const t = (start + 10) / 1000
-    assert.equal(sample(18, t).j, j)
-    assert.equal(sample(18, t + .1).j, j)
-    assert.equal(frameNumber(18, t), frameNumber(18, t + .1))
+  assert.deepEqual(Array.from(steps, s => s.end - s.start), [975,255,255,255,255,1865])
+  for (const {start, end, j} of steps) {
+    assert.deepEqual({...frames[j]}, {x:j%3*512, y:Math.floor(j/3)*512, w:512, h:512, ax:0, ay:0})
+    assert.equal(frameNumber(18, (start + 1) / 1000), j)
+    assert.equal(frameNumber(18, (end - 1) / 1000), j)
   }
-  assert.equal(sample(18, length / 1000).ms, 0)
+  assert.equal(sample(18, length / 1000).j, 0)
 })
 
 for (const [art, pose] of [[22, 'offering the ring'], [23, 'raising both hands']]) {

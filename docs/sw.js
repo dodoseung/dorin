@@ -15,7 +15,7 @@ const shell=new Set([
 ]);
 const proposal=['act22v2.bin','act23v2.bin','sm22v2.bin','sm23v2.bin'];
 const sequence=(n,fn)=>Array.from({length:n},(_,i)=>fn(i+1));
-const artRevision={3:'smileC1',18:'classic2',19:'agu1'};
+const artRevision={3:'smileC1',18:'classic3',19:'agu1'};
 const otherArt=[
   ...sequence(23,i=>['sm','act'].map(kind=>kind+i+'.bin?v='+(artRevision[i]||'hairE29'))).flat(),
   ...sequence(21,i=>[i+'.bin',i+'s.bin']).flat(),

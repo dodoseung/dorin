@@ -57,7 +57,7 @@
     // order of their spoke angles, even while the passenger lowers her hat.
     const roll=n===2?steps.indexOf(step)%6:0;
     // A short cut between held poses, never replay the handoff, turn or bite backwards.
-    const cut=({7:120,8:175,11:120,13:125,17:170,18:190,19:120})[n]||0;
+    const cut=({7:120,8:175,11:120,13:125,17:170,19:120})[n]||0;
     const mix=cut&&ms>length-cut?ease((ms-length+cut)/cut):0;
     return {j,mix,ms,roll};
   }
@@ -75,7 +75,7 @@
   }
   // Every drawing is placed in a 512-unit square. The atlas records the source
   // rectangle and its measured offset from the scene's stationary landmarks.
-  const lockBelow={"3":253,"4":307,"5":205,"6":393,"10":376,"11":445,"12":200,"13":312,"15":296,"16":306,"18":310,"19":248,"21":317,"22":328,"23":262};
+  const lockBelow={"3":253,"4":307,"5":205,"6":393,"10":376,"11":445,"12":200,"13":312,"15":296,"16":306,"19":248,"21":317,"22":328,"23":262};
   const strips=new WeakMap();
   function surface(w,h){
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;return canvas;
@@ -251,8 +251,8 @@
     }
   }
   function sheetAlpha(image,number){
-    // The shared meal was drawn on the already matted, registered cels.
-    if(number===19)return image;
+    // Movie night and the shared meal use the finished transparent drawings as-is.
+    if(number===18||number===19)return image;
     // Treat the translucent paper in these cels as a matte at render time.
     const stops=({"1":[117,219],"2":[70,226]})[number]||[4,251];
     if(!stops)return image;
@@ -388,7 +388,7 @@
           return null;
         }
         const seed=(phase(item.id)*122.37+index*.357)%1;
-        const a={button,canvas,item,time:paused||item.art===12?representative(item.art):seed*4.5,speed:.91+seed*.2,pos:null,hold:false};
+        const a={button,canvas,item,time:paused||item.art===12?representative(item.art):seed*4.5,speed:item.art===18?1:.91+seed*.2,pos:null,hold:false};
         button.onpointerdown=()=>a.hold=true;
         button.onpointerup=button.onpointercancel=button.onpointerleave=()=>a.hold=false;
         return a;
@@ -457,7 +457,7 @@
       const accepting=id===23&&movie?.id===22&&movie.c===canvas;
       if(reset){
         heroPaused=preference.matches;
-        const beginsAtRest=id===12||(!heroPaused&&(id===22||id===23));
+        const beginsAtRest=id===12||(!heroPaused&&(id===18||id===22||id===23));
         stageTime=beginsAtRest?0:representative(id);
       }
       movie={c:canvas,id,still,accepting,actor:null,art:null};
@@ -479,7 +479,7 @@
       const dt=min(.08,(now-last)/1000);last=now;
       if(showMovie){
         // Waiting for the sheet must not skip any part of the gesture.
-        if((movie.id===22||movie.id===23)&&!movie.still&&!movie.actor){dirty=false;return}
+        if((movie.id===18||movie.id===22||movie.id===23)&&!movie.still&&!movie.actor){dirty=false;return}
         if(!heroPaused)stageTime=movie.accepting?min(stageTime+dt,representative(23)):stageTime+dt;
         if(!heroPaused||dirty)paintMovie();
       }else if(!shell.hidden&&(!paused||dirty)){
