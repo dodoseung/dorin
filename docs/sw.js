@@ -16,7 +16,7 @@ const shell=new Set([
 const proposal=['act22v2.bin','act23v2.bin','sm22v2.bin','sm23v2.bin'];
 const sequence=(n,fn)=>Array.from({length:n},(_,i)=>fn(i+1));
 const otherArt=[
-  ...sequence(23,i=>['sm'+i+'.bin?v=hairE29','act'+i+'.bin?v=hairE29']).flat(),
+  ...sequence(23,i=>['sm','act'].map(kind=>kind+i+'.bin?v='+(i===18?'classic1':'hairE29'))).flat(),
   ...sequence(21,i=>[i+'.bin',i+'s.bin']).flat(),
   ...sequence(7,i=>'bg'+(i-1)+'.bin'),
   'cover.bin','park.bin','tall.bin','vista2.bin','vista7.bin','vista8.bin'

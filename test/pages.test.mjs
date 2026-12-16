@@ -229,7 +229,7 @@ test('rapid taps restore an open card, separate taps or control clicks do not', 
   assert.equal(times,1)
 })
 
-test('TV light keeps moving while each of the six poses is held', () => {
+test('the six movie-night drawings hold their painted light until the next pose', () => {
   const ctx = vm.createContext({window:{}})
   vm.runInContext(
     text('world.js').replace('window.StoryField={', 'window.StoryField={sample,cycles,frameNumber,'), ctx)
@@ -240,7 +240,7 @@ test('TV light keeps moving while each of the six poses is held', () => {
     const t = (start + 10) / 1000
     assert.equal(sample(18, t).j, j)
     assert.equal(sample(18, t + .1).j, j)
-    assert.notEqual(frameNumber(18, t), frameNumber(18, t + .1))
+    assert.equal(frameNumber(18, t), frameNumber(18, t + .1))
   }
   assert.equal(sample(18, length / 1000).ms, 0)
 })

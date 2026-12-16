@@ -62,8 +62,6 @@
     return {j,mix,ms,roll};
   }
   function frameNumber(n,time){
-    // The TV keeps playing while the couple holds a pose.
-    if(n===18)return time;
     const {j,mix,roll}=sample(n,time);
     return j+mix+roll*6;
   }
@@ -77,7 +75,7 @@
   }
   // Every drawing is placed in a 512-unit square. The atlas records the source
   // rectangle and its measured offset from the scene's stationary landmarks.
-  const lockBelow={"3":248,"4":307,"5":205,"6":393,"10":376,"11":445,"12":200,"13":312,"15":296,"16":306,"18":310,"19":248,"21":317,"22":328,"23":262};
+  const lockBelow={"3":248,"4":307,"5":205,"6":393,"10":376,"11":445,"12":200,"13":312,"15":296,"16":306,"18":436,"19":248,"21":317,"22":328,"23":262};
   const strips=new WeakMap();
   function surface(w,h){
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;return canvas;
@@ -230,40 +228,11 @@
     }
     ctx.restore();
   }
-  function tvLight(ctx,ms,x,y,w,h){
-    const p=tau*ms/cycles[18].length;
-    const light=.77+.18*sin(2*p-.6)+.1*cos(3*p)+.05*sin(5*p);
-    const center=256+34*sin(p-.4);
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.scale(w/512,h/512);
-    // The set faces away from us. Keep its back panel and the paper unlit.
-    ctx.clip(new Path2D('M0 0H512V512H417V456Q417 434 395 434H117Q95 434 95 456V512H0Z'));
-    ctx.globalCompositeOperation='source-atop';
-    function spill(cx,cy,rx,ry,color,amount){
-      ctx.save();
-      ctx.translate(cx,cy);
-      ctx.scale(rx,ry);
-      const g=ctx.createRadialGradient(0,0,0,0,0,1);
-      g.addColorStop(0,color);
-      g.addColorStop(1,color+'00');
-      ctx.fillStyle=g;
-      ctx.globalAlpha*=amount*light;
-      ctx.fillRect(-1,-1,2,2);
-      ctx.restore();
-    }
-    spill(center,350,240,370,'#fff7dc',.15);
-    spill(center,432,228,164,'#add8ff',.43);
-    spill(256,436,213,64,'#caeaff',.74);
-    spill(256,435,177,14,'#fffefa',.87);
-    spill(center,423,119,45,'#f2fbff',.36);
-    ctx.restore();
-  }
   // Each cel contains the complete illustration, including the setting.
   // Only the cut back to the start of a one-way action uses a brief dissolve.
   function renderPair(ctx,img,id,t,center,floor,W,H){
     if(!StoryFrames[id]||!img)return;
-    const {j,mix,roll,ms}=sample(id,t);
+    const {j,mix,roll}=sample(id,t);
     const tile=cel(img,id,j,roll),x=center-W/2,y=floor-H;
     ctx.imageSmoothingQuality='high';
     if(!mix){
@@ -279,7 +248,6 @@
       ctx.globalCompositeOperation='lighter';ctx.globalAlpha=mix;
       ctx.drawImage(cel(img,id,0),x,y,W,H);ctx.restore();
     }
-    if(id===18)tvLight(ctx,ms,x,y,W,H);
   }
   function sheetAlpha(image,number){
     // Treat the translucent paper in these cels as a matte at render time.
