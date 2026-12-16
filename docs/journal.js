@@ -703,25 +703,30 @@ function restart(){
 function locked(network=false,invalid=false,retryKey){
   root.innerHTML=`<h1 class="entryBrand">Doring</h1><section class="locked">
     ${network?'<p>기록장을 불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.</p><button class="primary" id="again">다시 열기</button>':`
-    <p>${invalid?'링크를 확인할 수 없어요.<br>':'도링을 처음 여시나요?<br>'}QR 코드를 스캔하거나<br>전체 링크를 붙여 넣어 주세요.</p>
+    <p id="connectHint">QR을 스캔하거나 링크를 붙여 넣으세요.</p>
     <form id="connect" autocomplete="off">
-      <input id="journalLink" type="password" aria-label="도링 전체 링크" placeholder="전체 링크" required autocomplete="off" spellcheck="false">
-      <button class="primary">열기</button>
+      <input id="journalLink" type="password" aria-label="도링 전체 링크" aria-describedby="connectHint linkNote" placeholder="도링 링크" required autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button type="submit" class="primary">열기</button>
     </form>
-    <p id="linkNote" role="status">기존 도링 링크도 사용할 수 있어요.</p>
+    <p id="linkNote" role="status">${invalid?'링크를 확인해 주세요.':''}</p>
     ${remembered?'<button class="sub" id="resume">기존 기록장 열기</button>':''}`}
   </section>`;
   if(network){$('#again').onclick=()=>boot(retryKey);return}
   if(remembered)$('#resume').onclick=restart;
+  const input=$('#journalLink'),note=$('#linkNote');
+  input.oninput=()=>{
+    note.textContent='';
+    input.removeAttribute('aria-invalid');
+  };
   $('#connect').onsubmit=e=>{
     e.preventDefault();
-    const input=$('#journalLink');
     try{
       const secret=linkKey(input.value);
       input.value='';
       boot(secret);
     }catch{
-      $('#linkNote').textContent='도링의 전체 링크를 끝까지 복사해 주세요.';
+      note.textContent='전체 링크를 다시 붙여 넣어 주세요.';
+      input.setAttribute('aria-invalid','true');
       input.select();
     }
   };

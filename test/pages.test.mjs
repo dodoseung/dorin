@@ -78,6 +78,43 @@ test('QR generation supports the original and Pages links with a throwaway key',
   }
 })
 
+test('base page reports only invalid links and opens either Doring address', () => {
+  const js = text('journal.js')
+  const parser = js.slice(js.indexOf('const validKey='), js.indexOf('let shareURL='))
+  const form = js.slice(js.indexOf('function locked('), js.indexOf('async function boot('))
+  const root = {}, opened = []
+  const attrs = new Map()
+  const input = {
+    select() {},
+    setAttribute: (name, value) => attrs.set(name, value),
+    removeAttribute: name => attrs.delete(name)
+  }
+  const fields = { '#connect': {}, '#journalLink': input, '#linkNote': {} }
+  const ctx = vm.createContext({
+    root, $: id => fields[id], remembered: false, boot: key => opened.push(key),
+    location: new URL(pages), URL, TextEncoder
+  })
+  vm.runInContext(text('qr.js'), ctx)
+  vm.runInContext([parser, form, 'locked()'].join('\n'), ctx)
+  assert.match(root.innerHTML, /\bid=["']linkNote["'][^>]*>\s*<\//)
+  const submit = value => {
+    input.value = value
+    input.oninput()
+    assert.equal(fields['#linkNote'].textContent, '')
+    assert.equal(attrs.has('aria-invalid'), false)
+    fields['#connect'].onsubmit({ preventDefault() {} })
+  }
+  const key = randomBytes(32).toString('base64url')
+  for (const bad of [pages, 'https://example.org/#' + key]) {
+    submit(bad)
+    assert.ok(fields['#linkNote'].textContent.trim())
+    assert.equal(attrs.get('aria-invalid'), 'true')
+    assert.equal(opened.length, 0)
+  }
+  for (const base of [origin + '/', pages]) submit(base + '#' + key)
+  assert.deepEqual(opened, [key, key])
+})
+
 test('first QR visit keeps this tab separate from automatic reopening', async () => {
   const js = text('journal.js')
   const prompt = js.slice(js.indexOf('function chooseStorage()'), js.indexOf('function restart()'))
