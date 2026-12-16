@@ -12,6 +12,7 @@ let draft;
 const storageKey='our21.paper.v1';
 const validKey=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(value);
 const hosted='https://our21-journal.tastycalf2048.chatgpt.site';
+const bookURL='https://doring-api.dodoseung.workers.dev/api/book';
 const pages='https://dodoseung.github.io/doring/';
 function linkKey(input){
   const url=new URL(CardQR.webAddress(input));
@@ -33,6 +34,7 @@ function toB64(bytes){
   return btoa(str);
 }
 let access,key,album,revision=-1,busy=false,reading=false,online=true;
+let journal,offlineState='preparing',syncWarning='';
 const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
 async function encrypt(data){
   const iv=crypto.getRandomValues(new Uint8Array(12));
@@ -47,10 +49,10 @@ async function decrypt(text){
   return JSON.parse(new TextDecoder().decode(result));
 }
 const api=async data=>{
-  const r=await fetch(hosted+'/api/book',{method:data?'PUT':'GET',cache:'no-store',referrerPolicy:'no-referrer',
+  const r=await fetch(bookURL,{method:data?'PUT':'GET',cache:'no-store',referrerPolicy:'no-referrer',
     credentials:'omit',redirect:'error',mode:'cors',
     headers:{'x-journal':access,...(data?{'Content-Type':'application/json'}:{})},
-    body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(14000)});
+    body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(!data&&journal?.cached?4000:14000)});
   if(!r.ok) throw Object.assign(new Error(),{status:r.status});
   return r.json();
 };
@@ -83,7 +85,7 @@ function complete(item){
       $('#storyCopy .letter').textContent=displayBody(next);
       field.film($('.theater canvas'),proposalArt(next));
     }
-    // Count from the tap, including network time. Never close on a failed save.
+    // The answer has been saved on this device before the animation starts.
     await new Promise(resolve=>setTimeout(resolve,Math.max(0,until-performance.now())));
     showMovedItem(next);
   });
@@ -115,8 +117,16 @@ function proposalAction(item){
 // Keep custom titles and all existing records intact. Apply the default label
 // once when reading a legacy album. The next normal save retains the change.
 let labelRule;
-async function readBook(){
-  const book=await storedBook();
+async function readBook(opening=false){
+  let book;
+  try{
+    book=await storedBook();
+  }catch(error){
+    // A rejected link must never grant access through an offline fallback.
+    if(!opening||!journal||error.status===403||error.status===401)throw error;
+    book=await journal.offline();
+    online=false;
+  }
   if(!book.album.picnicTitle){
     const rule=labelRule||=(await decrypt("piBBIfy56PDJ7Q1VRACIJAawDHZtqAvMVwONTd01xa4QbVRHJ7+AAtkUctcsPmM4ptpRJQRCwoc6jpL2g+LKPfSfeFDBQK63Kf8g8fTjl5Zi0n5/WM/+PzA="));
     const item=book.album.items.find(i=>i.id===rule.id);
@@ -134,6 +144,7 @@ async function storedBook(){
     const saved=localStorage.getItem(storageKey);
     return saved?JSON.parse(saved):{revision:0,album:local.seed};
   }
+  if(journal)return journal.sync();
   const data=await api();
   return {revision:data.revision,album:await decrypt(data.payload)};
 }
@@ -150,21 +161,51 @@ async function writeBook(next,rev){
   // Older open tabs only know the first 21 drawings. They can show a letter
   // until reload without trying to animate a missing frame.
   const items=next.items.map(i=>isProposal(i)?{...i,art:null}:i);
+  if(journal)return journal.save({...next,items},rev);
   const payload=await encrypt({...next,items});
   if(payload.length>1500000) throw Object.assign(new Error(),{status:413});
   return (await api({revision:rev,payload})).revision;
 }
 function connection(isOnline){
+  const wasWaiting=!online||!$('#status')?.hidden;
   online=isOnline;
   const banner=$('#status');
-  if(banner) banner.hidden=isOnline;
+  if(!banner)return;
+  const pending=journal?.pending;
+  const notice=journal?.volatile?'저장 공간이 부족해요. 동기화될 때까지 창을 열어 두세요.':
+    pending?'이 기기에 저장했어요. 동기화를 기다리고 있어요.':
+    '서버에 연결할 수 없어 마지막 기록을 표시해요.';
+  $('#connectionNote').textContent=notice;
+  const sending=$('#sending');
+  if(sending){
+    sending.hidden=!pending;
+    sending.textContent=pending?notice:'';
+  }
+  banner.hidden=isOnline&&!pending;
+  if(banner.hidden&&wasWaiting)toast('기록을 동기화했어요.');
+  if(syncWarning){toast(syncWarning);syncWarning=''}
+}
+function offlineNote(){
+  if(!journal?.cached||offlineState==='unavailable')return '오프라인 준비에 실패했어요. 연결과 저장 공간을 확인해 주세요.';
+  if(offlineState==='ready')return '이 기기에서 오프라인으로 열 수 있어요.';
+  if(offlineState==='partial')return '주요 그림을 저장했어요. 나머지 그림은 연결이 필요할 수 있어요.';
+  return '오프라인에서 쓸 그림을 준비하고 있어요.';
+}
+function prepareOffline(){
+  if(!journal)return;
+  DoringSync.prepare(album.folder,state=>{
+    offlineState=state;
+    if($('#offlineNote'))$('#offlineNote').textContent=offlineNote();
+  });
 }
 async function refresh(){
   if(preview||!album||busy||reading||document.hidden) return;
   reading=true;
   try{
     const current=await readBook();
-    if(!busy && current.revision>revision){
+    const answer=items=>items.find(isProposal)?.done;
+    if(!busy&&!journal?.pending&&(current.revision>revision||
+        current.revision===revision&&answer(current.album.items)!==answer(album.items))){
       album=current.album;revision=current.revision;
       const active=$('#sheet[open].detail');
       const item=active&&album.items.find(i=>i.id===active.dataset.item);
@@ -188,6 +229,16 @@ async function commit(original,next,after,{categoryName,restoreAt}={}){
   for(const node of controls)node.disabled=true;
   $('#issue').hidden=true;
   try{
+    if(journal&&original&&isProposal(original)&&next){
+      await journal.enqueue(original,next,revision);
+      album={...album,items:album.items.map(i=>i.id===next.id?next:i)};
+      if(!online||journal.volatile)connection(online);
+      else setTimeout(()=>{if(journal.pending)connection(online)},900);
+      // Start network I/O in parallel. A timeout never delays the celebration.
+      journal.sync().then(()=>connection(true),()=>connection(false));
+      await after();
+      return;
+    }
     for(let retry=0;retry<4;retry++){
       const current=await readBook();
       let data=current.album;
@@ -226,6 +277,7 @@ async function commit(original,next,after,{categoryName,restoreAt}={}){
   }finally{
     busy=false;
     for(const node of controls)node.disabled=false;
+    if(journal&&original&&isProposal(original))refresh();
   }
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -273,13 +325,28 @@ async function sourceURL(name){
   if(/^(?:act|sm)(?:22|23)$/.test(name))name+='v2';
   if(!media.has(name))media.set(name,(async()=>{
     if(!/^[a-zA-Z0-9_-]+$/.test(album.folder)||!/^[a-zA-Z0-9_-]+$/.test(name))throw new Error();
-    const response=await fetch('./'+album.folder+'/'+name+'.bin'+(/^(?:act|sm)\d+$/.test(name)?'?v=hairE29':''),{
+    const path='./'+album.folder+'/'+name+'.bin'+(/^(?:act|sm)\d+$/.test(name)?'?v=hairE29':'');
+    async function decode(response){
+      if(!response?.ok)throw new Error();
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
+      return URL.createObjectURL(new Blob([data],{type:'image/webp'}));
+    }
+    // A restored tab may have the files but no controlling worker yet.
+    if(journal&&'caches' in window){
+      try{
+        const cache=await caches.open('doring:'+new URL('./',location.href).pathname+':art');
+        const hit=await cache.match(path);
+        if(hit){
+          try{return await decode(hit)}catch(error){
+            if(error.name==='OperationError')await cache.delete(path);
+          }
+        }
+      }catch{}
+    }
+    return decode(await fetch(path,{
       credentials:'omit',redirect:'error',mode:'same-origin',referrerPolicy:'no-referrer'
-    });
-    if(!response.ok)throw new Error();
-    const bytes=new Uint8Array(await response.arrayBuffer());
-    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
-    return URL.createObjectURL(new Blob([data],{type:'image/webp'}));
+    }));
   })());
   try{return await media.get(name)}
   catch(e){media.delete(name);throw e}
@@ -366,7 +433,7 @@ function start(){
       <button class="primary" id="new" aria-label="약속 추가">${icon('plus',17)}<span>약속 추가</span></button>
     </div>
   </div></header>
-  <div id="status" role="alert" hidden>연결이 끊겼어요. <button id="retry">다시 연결</button></div>
+  <div id="status" role="status" hidden><span id="connectionNote"></span> <button id="retry">다시 연결</button></div>
   <section id="viewport" aria-label="약속 갤러리">
     <div id="meadow"><div id="cast"></div></div>
   </section>
@@ -541,12 +608,13 @@ function detail(item){
       </div>
       <button id="readMore" type="button" aria-controls="storyCopy" aria-label="아래 내용 읽기" hidden>${icon('down',17)}</button>
     </div>
-    ${isProposal(item)?proposalAction(item):`<div class="actions"><button class="ghost" id="edit">${icon('pen',17)}수정</button>
+    ${isProposal(item)?proposalAction(item)+'<p id="sending" role="status" hidden></p>':`<div class="actions"><button class="ghost" id="edit">${icon('pen',17)}수정</button>
     ${item.done?`<button class="primary" id="record">기록 수정</button>`:`<button class="primary" id="record">${icon('check',19)}완료하기</button>`}
     ${trashButton}
     </div>${item.done?'<button class="sub" id="undo">약속으로 되돌리기</button>':''}`}
   </div>`,'detail');
   $('#sheet').dataset.item=item.id;
+  if(journal?.pending&&isProposal(item))connection(online);
   if(item.done)$('#dialogInner').onclick=threeTaps(()=>quickRestore(item));
   layout?.place?.(shown.indexOf(item)+1,shown.length);
   if(item.art)field.film($('.theater canvas'),item.art);
@@ -691,6 +759,7 @@ function share(){
     ${local?`<a href="${esc(shareURL)}" class="live" target="_blank" rel="noreferrer">웹 기록장 열기</a><p class="local">이 파일에서 바꾼 내용은 현재 브라우저에만 저장돼요. QR은 웹 기록장으로 연결돼요.</p>`:''}
 
     <div class="qr">${svg}</div>
+    ${journal?`<p class="help" id="offlineNote" role="status">${offlineNote()}</p>`:''}
     <div class="actions"><button id="copy" class="ghost">${icon('share',18)}링크 복사</button><button id="saveqr" class="primary">QR 저장</button></div>
     ${disconnectButton()}
   </section>`,'share');
@@ -715,6 +784,7 @@ function disconnectButton(){
   return `<button class="sub" id="disconnect">${remembered?'이 브라우저에서 연결 해제':'이 탭에서 기록장 닫기'}</button>`;
 }
 function disconnect(){
+  if(journal?.pending){errorNote('대기 중인 기록을 동기화한 뒤 연결을 해제해 주세요.');return}
   modal(`<section class="inside"><h2 id="heading">${remembered?'연결을 해제할까요?':'기록장을 닫을까요?'}</h2>
     <p class="help">기록과 기존 QR 코드는 그대로 남아요. 다시 열려면 전체 링크나 QR 코드가 필요해요.</p>
     <div class="actions"><button class="ghost" id="cancel">취소</button>
@@ -830,8 +900,13 @@ async function boot(supplied){
       key=await crypto.subtle.importKey('raw',fromB64(secret),'AES-GCM',false,['encrypt','decrypt']);
       shareURL=pages+'#'+secret;
       remembered=secret===saved;
+      if(!preview)journal=DoringSync.create({
+        id:await digest('local-cache:'+secret),encrypt,decrypt,api,storage:()=>localStorage,
+        warn:message=>{syncWarning=message}
+      });
     }
-    const state=await readBook();revision=state.revision;album=state.album;
+    online=true;
+    const state=await readBook(true);revision=state.revision;album=state.album;
     let storageWarning='';
     if(!local&&!remembered&&secret!==temporary){
       const persistent=await chooseStorage();
@@ -851,10 +926,14 @@ async function boot(supplied){
     }
     if(preview)draft=state;
     start();
+    connection(online);
+    prepareOffline();
     if(storageWarning)toast(storageWarning);
     addEventListener("online",hydratePictures);
     addEventListener('focus',refresh);
     addEventListener('online',refresh);
+    addEventListener('online',prepareOffline);
+    if(journal)addEventListener('offline',()=>connection(false));
     document.addEventListener('visibilitychange',refresh);
     if(preview)return;
     if(local) addEventListener('storage',refresh);

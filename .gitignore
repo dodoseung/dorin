@@ -21,3 +21,14 @@
 !/server/app/api/book/route.ts
 !/test/
 !/test/*.test.mjs
+!/worker/
+!/worker/schema.sql
+!/worker/wrangler.jsonc.template
+!/worker/src/
+!/worker/src/index.ts
+!/worker/test/
+!/worker/test/*.test.mjs
+!/scripts/
+!/scripts/backup.mjs
+!/scripts/backup.md
+!/server/bridge.ts

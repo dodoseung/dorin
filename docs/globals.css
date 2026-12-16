@@ -306,3 +306,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 }
 @keyframes unfold{from{opacity:0;transform:translateY(6px) rotate(-6deg) scale(.94)}to{opacity:1;transform:none}}
 @media(hover:none){body:not([data-design]) #cast .figure:hover:not(.missed):not(.highlight):not(:focus-visible) .captionTag{opacity:0}}
+
+/* Keep sync feedback visible below the answer without covering the artwork. */
+#sheet.detail #sending{grid-column:1/-1;text-align:center;color:#76502b;font-size:.9rem;line-height:1.45;word-break:keep-all;margin:8px 0 0}
+#sheet.share #offlineNote{font-size:.95rem;word-break:keep-all;text-align:center}
+#book #status{max-width:min(90vw,500px);padding:10px 14px;font-size:.94rem}
+#book #status button{white-space:nowrap}

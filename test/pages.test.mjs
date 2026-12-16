@@ -12,8 +12,9 @@ const read = file => readFileSync(path.join(docs, file))
 const text = file => read(file).toString('utf8')
 const pages = 'https://dodoseung.github.io/doring/'
 const origin = 'https://our21-journal.tastycalf2048.chatgpt.site'
+const api = 'https://doring-api.dodoseung.workers.dev/api/book'
 const publicFiles = [
-  '.nojekyll','index.html','favicon.svg','title.svg','boot.js','journal.js','gallery.js',
+  '.nojekyll','index.html','favicon.svg','title.svg','boot.js','sync.js','sw.js','journal.js','gallery.js',
   'editions.js','qr.js','air.js','frames.js','world.js','globals.css','gallery.css','editions.css',
   'note.ttf','story.ttf','gowunbatang-LICENSE.txt','nanumpenscript-LICENSE.txt','singleday-LICENSE.txt'
 ]
@@ -59,10 +60,11 @@ test('publish only the static app and encrypted artwork', () => {
 test('client uses relative paths and a fixed API with no browser credentials', () => {
   const html = text('index.html'), js = text('journal.js')
   assert(html.includes('no-referrer') && html.includes('noindex'))
-  assert(html.includes("connect-src 'self' " + origin + "/api/book;"))
-  assert(js.includes("fetch(hosted+'/api/book'") && js.includes("credentials:'omit'"))
+  assert(html.includes("connect-src 'self' " + api + ";"))
+  assert(!html.includes(origin))
+  assert(js.includes("const bookURL='"+api+"'")&&js.includes("fetch(bookURL,") && js.includes("credentials:'omit'"))
   assert(js.includes("redirect:'error'"))
-  assert(js.includes("fetch('./'+album.folder"))
+  assert(js.includes("const path='./'+album.folder") && js.includes('fetch(path,'))
   for (const file of publicFiles.filter(f => /\.(js|css|html)$/.test(f))) {
     assert(!/(?:\b(?:src|href)=["']|url\(["']?)\/(?!\/)/.test(text(file)), 'root-relative asset in ' + file)
     if(file.endsWith('.js')) new vm.Script(text(file), {filename:file})
