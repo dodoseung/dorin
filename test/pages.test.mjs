@@ -1,0 +1,79 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync, lstatSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+import vm from 'node:vm'
+import { randomBytes } from 'node:crypto'
+
+const docs = fileURLToPath(new URL('../docs/', import.meta.url))
+const names = readdirSync(docs, { recursive: true })
+const read = file => readFileSync(path.join(docs, file))
+const text = file => read(file).toString('utf8')
+const pages = 'https://dodoseung.github.io/doring/'
+const origin = 'https://our21-journal.tastycalf2048.chatgpt.site'
+const publicFiles = [
+  '.nojekyll','index.html','favicon.svg','title.svg','boot.js','journal.js','gallery.js',
+  'editions.js','qr.js','air.js','frames.js','world.js','globals.css','gallery.css','editions.css',
+  'note.ttf','story.ttf','gowunbatang-LICENSE.txt','nanumpenscript-LICENSE.txt','singleday-LICENSE.txt'
+]
+
+test('publish only the static app and encrypted artwork', () => {
+  const folders = names.filter(n => /^[a-f0-9]{32}$/.test(n))
+  assert.equal(folders.length, 1)
+  const ivs = new Set()
+  const found = []
+  for (const name of names) {
+    const info = lstatSync(path.join(docs, name))
+    assert(!info.isSymbolicLink(), 'symlinks cannot be published')
+    if (name === folders[0]) continue
+    assert(info.isFile())
+    if (name.startsWith(folders[0] + '/')) {
+      assert.match(name, /^[a-f0-9]{32}\/[\w-]+\.bin$/)
+      const bytes = read(name)
+      assert(bytes.length > 28)
+      assert(!/^(RIFF|GIF8|%PDF|PK\x03\x04|\x89PNG|\xff\xd8\xff)/.test(bytes.subarray(0,8).toString('latin1')))
+      const iv = bytes.subarray(0,12).toString('hex')
+      assert(!ivs.has(iv), 'repeated image nonce')
+      ivs.add(iv)
+      continue
+    }
+    assert(publicFiles.includes(name), 'unexpected file under docs')
+    found.push(name)
+    if (!name.endsWith('.ttf')) {
+      const source = text(name)
+      assert(!/#[\w-]{43}(?![\w-])/.test(source), 'possible private link')
+      assert(!/window\.offlineAlbum\s*=/.test(source), 'offline data must stay local')
+    }
+  }
+  assert.deepEqual(found.sort(), publicFiles.slice().sort())
+  for (let i = 1; i <= 21; i++) {
+    for (const kind of ['act', 'sm']) assert(names.includes(folders[0] + '/' + kind + i + '.bin'))
+  }
+  assert.equal(ivs.size, 97)
+})
+
+test('client uses relative paths and a fixed API with no browser credentials', () => {
+  const html = text('index.html'), js = text('journal.js')
+  assert(html.includes('no-referrer') && html.includes('noindex'))
+  assert(html.includes("connect-src 'self' " + origin + "/api/book;"))
+  assert(js.includes("fetch(hosted+'/api/book'") && js.includes("credentials:'omit'"))
+  assert(js.includes("redirect:'error'"))
+  assert(js.includes("fetch('./'+album.folder"))
+  for (const file of publicFiles.filter(f => /\.(js|css|html)$/.test(f))) {
+    assert(!/(?:\b(?:src|href)=["']|url\(["']?)\/(?!\/)/.test(text(file)), 'root-relative asset in ' + file)
+    if(file.endsWith('.js')) new vm.Script(text(file), {filename:file})
+  }
+})
+
+test('QR generation supports the original and Pages links with a throwaway key', () => {
+  const ctx = vm.createContext({TextEncoder, URL})
+  new vm.Script(text('qr.js')).runInContext(ctx)
+  for(const base of [origin+'/',pages]) {
+    const link = base + '#' + randomBytes(32).toString('base64url')
+    assert(ctx.CardQR.webAddress(link) === link)
+    const matrix = ctx.CardQR.matrix(link)
+    assert(matrix.length >= 21 && matrix.every(row => row.length === matrix.length))
+    assert(ctx.CardQR.svg(link).startsWith('<svg'))
+  }
+})
