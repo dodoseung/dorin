@@ -227,6 +227,22 @@ test('rapid taps restore an open card, separate taps or control clicks do not', 
   assert.equal(times,1)
 })
 
+test('TV light keeps moving while each of the six poses is held', () => {
+  const ctx = vm.createContext({window:{}})
+  vm.runInContext(
+    text('world.js').replace('window.StoryField={', 'window.StoryField={sample,cycles,frameNumber,'), ctx)
+  const {sample, cycles, frameNumber} = ctx.window.StoryField
+  const {steps, length} = cycles[18]
+  assert.deepEqual(Array.from(steps, s => s.j), [0,1,2,3,4,5])
+  for (const {start, j} of steps) {
+    const t = (start + 10) / 1000
+    assert.equal(sample(18, t).j, j)
+    assert.equal(sample(18, t + .1).j, j)
+    assert.notEqual(frameNumber(18, t), frameNumber(18, t + .1))
+  }
+  assert.equal(sample(18, length / 1000).ms, 0)
+})
+
 for (const [art, pose] of [[22, 'offering the ring'], [23, 'raising both hands']]) {
   test('proposal shows six cels and rests on the pose of ' + pose, () => {
     const ctx = vm.createContext({window:{}})
