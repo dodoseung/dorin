@@ -376,3 +376,7 @@ body[data-design=print]{--edge:clamp(32px,4.8vw,116px);--nav:114px}
 }
 
 #sheet.detail .actions [data-answer]:disabled{background:#393633;color:#fff;opacity:1;cursor:default}
+
+/* Double taps should not zoom the open card while a third tap is pending. */
+#sheet.detail #dialogInner{touch-action:manipulation}
+#sheet.detail .actions #record:disabled{opacity:1;background:#393633;color:white}

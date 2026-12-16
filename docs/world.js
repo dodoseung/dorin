@@ -34,7 +34,8 @@
     19:[forward,182,640,1040],
     20:[returnGesture,213,850,985],
     21:[returnGesture,185,660,810],
-    22:[[0],1000,0,0]
+    22:[[0],1000,0,0],
+    23:[[0],1000,0,0]
   };
   const cycles=Object.fromEntries(Object.entries(cues).map(([id, [order,step,rest,accent,peak]])=>{
     let length=0;
@@ -159,7 +160,7 @@
     ctx.drawImage(cel(img,id,0),x,y,W,H);ctx.restore();
   }
   function sheetAlpha(image,number){
-    if(number===22)return image;
+    if(number===22||number===23)return image;
     // Treat the translucent paper in these cels as a matte at render time.
     const stops=({"1":[117,219],"2":[70,226],"3":[227,247]})[number]||[4,251];
     if(!stops)return image;
@@ -173,7 +174,7 @@
   }
   // Average crown-to-chin distance of the two people in the first cel, in atlas pixels.
   // Keep the scale fixed through the sequence, even when someone bends down.
-  const heads=[0,64,80,87,66.5,72,89,69,63,63,88,78,63,86,63,84,86,60,93,85,86,68,65];
+  const heads=[0,64,80,87,66.5,72,89,69,63,63,88,78,63,86,63,84,86,60,93,85,86,68,65,65];
   const representative=n=>({2:.84,3:1.22,7:1.60,8:2.21,9:1.77,12:2.65,17:2.03,18:2.45,20:1.96})[n]||0;
   // Unillustrated promises use stationery, with no image request or animation loop.
   const letter=`<svg xmlns="http://www.w3.org/2000/svg" class="promiseLetter" viewBox="0 0 260 220" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -343,7 +344,7 @@
       const w=m.c.clientWidth,h=m.c.clientHeight;
       if(w<1||h<1)return;
       const phase=((stageTime+4.55)%5.8)/5.8;
-      const shine=m.id===22&&!heroPaused&&phase<.24?
+      const shine=(m.id===22||m.id===23)&&!heroPaused&&phase<.24?
         ease(phase<.10?phase/.10:(.24-phase)/.14):0;
       const frame=frameNumber(m.id,stageTime)+shine;
       if(!dirty&&!m.still&&m.frame===frame)return;
@@ -358,11 +359,13 @@
       }else{
         if(m.actor){
 
-          if(id===22){
+          if(id===22||id===23){
             const size=min(w*.81,h*.86);
             ctx.imageSmoothingQuality='high';
-            ctx.drawImage(m.actor,(w-size)/2,(h-size)/2,size,size);
-            gleam(ctx,w/2-.0463*size,h/2-.174*size,size,shine);
+            const left=(w-size)/2+(id===23?size*20/512:0),top=(h-size)/2;
+            ctx.drawImage(m.actor,left,top,size,size);
+            const [rx,ry]=id===23?[.733,.228]:[.4537,.326];
+            gleam(ctx,left+rx*size,top+ry*size,size,shine);
           }else{
             const head=min(w/9.0,h/9.15);
             const hh=head*512/heads[id],ww=head*512/heads[id];

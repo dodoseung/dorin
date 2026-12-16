@@ -56,12 +56,51 @@ const api=async data=>{
 };
 // A single answer and the same dated archive as other completed promises.
 const isProposal=item=>item.id==='o22';
-function accepted(){
-  switchTab(true);
-  detail(shown.find(isProposal));
+// The illustration follows the answer. The journal still contains one entry.
+const proposalArt=item=>item.done?23:22;
+function showMovedItem(item){
+  close();
+  switchTab(!!item.done);
+  const cards=document.querySelectorAll(listView?'#cards .peek':'#cast .figure');
+  const card=Array.from(cards).find(el=>el.dataset.id===item.id);
+  if(card){
+    card.scrollIntoView({block:'nearest'});
+    card.focus({preventScroll:true});
+  }
 }
-function accept(item){
-  if(!item.done && !busy)commit(item,{...item,done:today()},accepted);
+function complete(item){
+  if(item.done||busy)return;
+  const until=performance.now()+3000;
+  const next={...item,done:today()};
+  return commit(item,next,async()=>{
+    const button=$('#record');
+    const special=isProposal(item);
+    button.innerHTML=icon('check',19)+(special?'승낙했어요':'완료했어요');
+    if(special)field.film($('.theater canvas'),proposalArt(next));
+    // Network time counts toward the three seconds. Never close on a failed save.
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,until-performance.now())));
+    showMovedItem(next);
+  });
+}
+function quickRestore(item){
+  if(!item.done||busy)return;
+  const next={...item,done:''};
+  return commit(item,next,()=>showMovedItem(next));
+}
+// Use a single click stream for touch, pen and mouse. The counter belongs
+// to one open completed entry. Controls, swipes and slow taps do not count.
+function threeTaps(restoreItem){
+  let taps=[];
+  return event=>{
+    if(busy||event.target.closest('button,a,form,input,textarea,select')){
+      taps=[];return;
+    }
+    const now=event.timeStamp;
+    if(taps.length&&now-taps.at(-1)>450)taps=[];
+    taps=taps.filter(t=>now-t<=800);
+    taps.push(now);
+    if(taps.length===3){taps=[];restoreItem()}
+  };
 }
 function proposalAction(item){
   const label=item.done?'승낙했어요':'승낙하기';
@@ -79,7 +118,7 @@ async function readBook(){
     book.album.picnicTitle=true;
   }
   const proposal=book.album.items.find(isProposal);
-  if(proposal)proposal.art=22;
+  if(proposal)proposal.art=proposalArt(proposal);
   return book;
 }
 async function storedBook(){
@@ -120,8 +159,11 @@ async function refresh(){
   try{
     const current=await readBook();
     if(!busy && current.revision>revision){
-      album=current.album;revision=current.revision;draw();
-      if($('#sheet[open] [data-answer]:not(:disabled)')&&album.items.some(i=>isProposal(i)&&i.done))accepted();
+      album=current.album;revision=current.revision;
+      const active=$('#sheet[open].detail');
+      const item=active&&album.items.find(i=>i.id===active.dataset.item);
+      if(item&&!!item.done!==archive)showMovedItem(item);
+      else draw();
     }
     connection(true);
   }catch{connection(false)}
@@ -135,6 +177,7 @@ function errorNote(text){
 async function commit(original,next,after,{categoryName,restoreAt}={}){
   if(busy) return;
   busy=true;
+  if(next&&isProposal(next))next={...next,art:proposalArt(next)};
   const controls=[...document.querySelectorAll('#sheet button,#sheet input,#sheet textarea,#sheet select')].filter(el=>!el.disabled);
   for(const node of controls)node.disabled=true;
   $('#issue').hidden=true;
@@ -151,7 +194,7 @@ async function commit(original,next,after,{categoryName,restoreAt}={}){
       const actual=data.items[index];
       if(JSON.stringify(actual)!==JSON.stringify(original||undefined)){
         album=current.album;revision=current.revision;draw();
-        if(JSON.stringify(actual)===JSON.stringify(next||undefined)){after();return}
+        if(JSON.stringify(actual)===JSON.stringify(next||undefined)){await after();return}
         errorNote('다른 기기에서 이 약속을 먼저 바꿨어요. 창을 닫고 최신 내용을 확인해 주세요.');
         return;
       }
@@ -167,7 +210,7 @@ async function commit(original,next,after,{categoryName,restoreAt}={}){
       const update={...data,items};
       try{
         revision=await writeBook(update,current.revision);
-        album=update;connection(true);after(index);return;
+        album=update;connection(true);await after(index);return;
       }catch(err){if(err.status!==409) throw err}
     }
     errorNote('변경이 겹쳤어요. 잠시 후 다시 저장해 주세요.');
@@ -369,8 +412,10 @@ function start(){
     if(b.dataset.action==='new'){edit();return}
     if(b.dataset.action==='back'){switchTab(false);return}
     const item=album.items.find(i=>i.id===b.dataset.id);if(!item)return;
-    if(b.dataset.action==='check'&&!isProposal(item))item.done?restore(item):finish(item);
-    else detail(item);
+    if(b.dataset.action==='check'&&!isProposal(item)){
+      if(item.done)restore(item);
+      else{detail(item);complete(item)}
+    }else detail(item);
   };
   $('#cards').onclick=$('#blank').onclick=handleClick;
   draw();
@@ -438,6 +483,8 @@ function modal(html,cls=''){
   copyObserver.disconnect();
   const d=$('#sheet');
   d.className=cls;
+  delete d.dataset.item;
+  $('#dialogInner').onclick=null;
   $('#dialogInner').innerHTML=xbtn+html;
   $('#issue').hidden=true;
   if(preview&&d.querySelector('form, #remove, #restore')){
@@ -491,6 +538,8 @@ function detail(item){
     ${trashButton}
     </div>${item.done?'<button class="sub" id="undo">약속으로 되돌리기</button>':''}`}
   </div>`,'detail');
+  $('#sheet').dataset.item=item.id;
+  if(item.done)$('#dialogInner').onclick=threeTaps(()=>quickRestore(item));
   layout?.place?.(shown.indexOf(item)+1,shown.length);
   if(item.art)field.film($('.theater canvas'),item.art);
   else field.end();
@@ -504,15 +553,14 @@ function detail(item){
   copyObserver.observe($('#heading'));
   copyObserver.observe($('.letter',copy));
   syncReading();
-  if(isProposal(item)){
-    $('#record').onclick=()=>accept(item);
-  }else{
+  $('#record').setAttribute('aria-live','polite');
+  $('#record').onclick=()=>item.done?finish(item):complete(item);
+  if(!isProposal(item)){
     $('#trash').onclick=()=>removeItem(item,()=>{
       detail(item);
       $('#trash').focus();
     });
     $('#edit').onclick=()=>edit(item);
-    $('#record').onclick=()=>finish(item);
     if(item.done)$('#undo').onclick=()=>restore(item);
   }
   if(canMove){
@@ -520,7 +568,7 @@ function detail(item){
     $('#prev').onclick=()=>shift(-1);$('#next').onclick=()=>shift(1);
     let first;
     const swipe=$('.theater .big, .theater .stationery');
-    swipe.ontouchstart=e=>first=e.touches[0];
+    swipe.ontouchstart=e=>first=e.touches.length===1?e.touches[0]:null;
     swipe.ontouchend=e=>{
       if(busy||!first||!e.changedTouches.length)return;
       const dx=e.changedTouches[0].clientX-first.clientX,dy=e.changedTouches[0].clientY-first.clientY;
@@ -595,6 +643,7 @@ function removeItem(item,onCancel){
   });
 }
 function finish(item){
+  if(isProposal(item))return;
   modal(`<form id="finish" class="inside">
     <h2 id="heading">${item.done?'추억 수정':'이룬 약속으로 옮기기'}</h2>
     <div class="snippet">${illustration(item.art)}<strong>${esc(item.title)}</strong></div>

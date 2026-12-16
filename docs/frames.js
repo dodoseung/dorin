@@ -2,3 +2,5 @@ window.StoryFrames={"1":{"width":1536,"height":1024,"frames":[{"x":32,"y":6,"w":
 
 // Full square illustration with no frame transitions.
 window.StoryFrames[22]={width:512,height:512,left:0,top:0,frames:[{x:0,y:0,w:512,h:512,ax:0,ay:0}]};
+// The upright pose has more transparent space on the right.
+window.StoryFrames[23]={...window.StoryFrames[22],left:-20};

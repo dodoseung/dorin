@@ -36,7 +36,7 @@
     items.set(button,item);
     const canvas=button.querySelector('canvas, .promiseLetter'), title=button.querySelector('.captionTag');
     const art=add('span','exhibit'),caption=add('span','credit');
-    const tone=[0,0,1,2,3,4,1,3,2,0,4,1,3,2,0,3,1,4,2,4,1,3,4][Number(item.art)]||0;
+    const tone=[0,0,1,2,3,4,1,3,2,0,4,1,3,2,0,3,1,4,2,4,1,3,4,4][Number(item.art)]||0;
     button.dataset.tint=String(item.art?tone:(item.cat+1)%5);
     button.dataset.drawing=item.art?String(item.art):'letter';
     art.append(canvas);

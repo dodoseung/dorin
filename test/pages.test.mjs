@@ -47,10 +47,10 @@ test('publish only the static app and encrypted artwork', () => {
     }
   }
   assert.deepEqual(found.sort(), publicFiles.slice().sort())
-  for (let i = 1; i <= 22; i++) {
+  for (let i = 1; i <= 23; i++) {
     for (const kind of ['act', 'sm']) assert(names.includes(folders[0] + '/' + kind + i + '.bin'))
   }
-  assert.equal(ivs.size, 99)
+  assert.equal(ivs.size, 101)
 })
 
 test('client uses relative paths and a fixed API with no browser credentials', () => {
@@ -146,33 +146,72 @@ test('first QR visit keeps this tab separate from automatic reopening', async ()
   }
 })
 
-test('the final illustration has one answer and archives only after acceptance', () => {
+test('one answer, two illustrations and automatic archiving after three seconds', async () => {
   const js = text('journal.js')
   const actions = js.slice(js.indexOf('const isProposal='), js.indexOf('let labelRule;'))
-  const commits = []
+  const commits = [], archived = [], films = [], timers = []
   const ctx = vm.createContext({
     icon: () => '', busy: false, today: () => '2026-01-01',
-    commit: (prev, next) => commits.push({prev, next})
+    performance: {now:()=>90},
+    setTimeout: (fn,ms) => timers.push({fn,ms}),
+    field: {film: (_,art)=>films.push(art)},
+    $: () => ({}), close: () => {}, switchTab: done => archived.push(done),
+    document: {querySelectorAll: () => []}, listView:false,
+    commit: (prev,next,after) => {commits.push({prev,next});return after()}
   })
-  const {isProposal, accept, proposalAction} = vm.runInContext(
-    actions + '\n;({isProposal, accept, proposalAction})', ctx)
+  const {isProposal, complete, proposalAction, proposalArt, quickRestore} = vm.runInContext(
+    actions + '\n;({isProposal, complete, proposalAction, proposalArt, quickRestore})', ctx)
   const entry = {id:'o22', art:22, done:''}
   assert(!isProposal({id:'o21',art:21}))
   assert(isProposal(entry))
+  assert.equal(proposalArt(entry),22)
   const panel = proposalAction(entry)
   assert.equal(panel.match(/<button/g)?.length, 1)
   assert.match(panel, /승낙하기/)
   assert.doesNotMatch(panel, /disabled|수정|삭제|완료하기/)
   ctx.busy = true
-  accept(entry)
+  complete(entry)
   assert.equal(commits.length, 0)
   ctx.busy = false
-  accept(entry)
-  assert.equal(commits.length, 1)
-  const [{prev, next}] = commits
+  const pending = complete(entry)
+  assert.equal(commits.length,1)
+  const [{prev,next}] = commits
   assert.equal(prev, entry)
-  assert.deepEqual({...next}, {...entry, done:'2026-01-01'})
+  assert.deepEqual({...next}, {...entry,done:'2026-01-01'})
   assert.match(proposalAction(next), /disabled[^>]*>승낙했어요/)
-  accept(next)
-  assert.equal(commits.length, 1)
+  assert.equal(proposalArt(next),23)
+  assert.deepEqual(films,[23])
+  assert.equal(archived.length,0)
+  assert.equal(timers[0].ms,3000)
+  timers[0].fn()
+  await pending
+  assert.deepEqual(archived,[true])
+  complete(next)
+  assert.equal(commits.length,1)
+  quickRestore(next)
+  assert.equal(commits[1].next.done,'')
+  assert.equal(proposalArt(commits[1].next),22)
+  assert.deepEqual(archived,[true,false])
+  const ordinary = complete({id:'o1',art:1,done:'',memo:'test'})
+  assert.equal(archived.length,2)
+  assert.equal(timers[1].ms,3000)
+  timers[1].fn()
+  await ordinary
+  assert.deepEqual(archived,[true,false,true])
+  assert.deepEqual(films,[23])
+  assert.equal(commits[2].next.memo,'test')
+})
+
+test('rapid taps restore an open card, separate taps or control clicks do not', () => {
+  const js=text('journal.js')
+  const source=js.slice(js.indexOf('function threeTaps('),js.indexOf('function proposalAction('))
+  const threeTaps=vm.runInNewContext(source+'\nthreeTaps',{busy:false})
+  let times=0
+  const onClick=threeTaps(()=>times++)
+  const tap=(timeStamp,button=false)=>onClick({timeStamp,target:{closest:()=>button}})
+  tap(0);tap(550);tap(1100)
+  tap(1500,true);tap(1600);tap(1770)
+  assert.equal(times,0)
+  tap(1910)
+  assert.equal(times,1)
 })
