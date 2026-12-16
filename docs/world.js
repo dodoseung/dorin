@@ -181,7 +181,8 @@
         still(305,172,309,200);still(299,177,305,200);
         still(258,181,320,200);
       }else if(id===19){
-        still(0,0,245,225);still(0,225,226);still(312,229,381);
+        // Both diners lift their chopsticks. Hold only the resting hand and cup.
+        still(312,229,381);
       }else if(id===21)still(401,0);
       else if(id===22)still(274,0,512,328);
       else if(id===23){
@@ -250,6 +251,8 @@
     }
   }
   function sheetAlpha(image,number){
+    // The shared meal was drawn on the already matted, registered cels.
+    if(number===19)return image;
     // Treat the translucent paper in these cels as a matte at render time.
     const stops=({"1":[117,219],"2":[70,226]})[number]||[4,251];
     if(!stops)return image;
