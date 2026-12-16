@@ -229,7 +229,7 @@ test('rapid taps restore an open card, separate taps or control clicks do not', 
   assert.equal(times,1)
 })
 
-test('movie night plays exactly the six complete drawings, including their individual TV reflections', () => {
+test('movie night keeps six painted reflections and dissolves back to the first pose', () => {
   const ctx = vm.createContext({window:{}})
   vm.runInContext(text('frames.js'), ctx)
   vm.runInContext(
@@ -246,9 +246,12 @@ test('movie night plays exactly the six complete drawings, including their indiv
   for (const {start, end, j} of steps) {
     assert.deepEqual({...frames[j]}, {x:j%3*512, y:Math.floor(j/3)*512, w:512, h:512, ax:0, ay:0})
     assert.equal(frameNumber(18, (start + 1) / 1000), j)
-    assert.equal(frameNumber(18, (end - 1) / 1000), j)
+    if (j < 5) assert.equal(frameNumber(18, (end - 1) / 1000), j)
   }
-  assert.equal(sample(18, length / 1000).j, 0)
+  assert.equal(frameNumber(18, (length - 190) / 1000), 5)
+  assert.equal(sample(18, (length - 95) / 1000).mix, .5)
+  assert(sample(18, (length - 1) / 1000).mix > .999)
+  assert.equal(frameNumber(18, length / 1000), 0)
 })
 
 for (const [art, pose] of [[22, 'offering the ring'], [23, 'raising both hands']]) {

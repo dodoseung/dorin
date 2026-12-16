@@ -57,7 +57,7 @@
     // order of their spoke angles, even while the passenger lowers her hat.
     const roll=n===2?steps.indexOf(step)%6:0;
     // A short cut between held poses, never replay the handoff, turn or bite backwards.
-    const cut=({7:120,8:175,11:120,13:125,17:170,19:120})[n]||0;
+    const cut=({7:120,8:175,11:120,13:125,17:170,18:190,19:120})[n]||0;
     const mix=cut&&ms>length-cut?ease((ms-length+cut)/cut):0;
     return {j,mix,ms,roll};
   }
