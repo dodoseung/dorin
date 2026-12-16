@@ -89,7 +89,7 @@
       note.append(title,tag);
     }else if(current==='night'){
       stage.innerHTML=landscape(Number(item.art));
-      note.append(title,span('extract',firstLine((item.done&&item.memo)||item.body||topic)));
+      note.append(title,span('extract',firstLine(api.summary(item)||topic)));
     }else{
       note.innerHTML=cameo;
       note.prepend(title);

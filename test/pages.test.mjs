@@ -153,18 +153,20 @@ test('one answer, two illustrations and automatic archiving after five seconds',
   const js = text('journal.js')
   const actions = js.slice(js.indexOf('const isProposal='), js.indexOf('let labelRule;'))
   const commits = [], archived = [], films = [], timers = []
+  const letter = {textContent:'question'}
   const ctx = vm.createContext({
     icon: () => '', busy: false, today: () => '2026-01-01',
     performance: {now:()=>90},
     setTimeout: (fn,ms) => timers.push({fn,ms}),
     field: {film: (_,art)=>films.push(art)},
-    $: () => ({}), close: () => {}, switchTab: done => archived.push(done),
+    $: id => id==='#storyCopy .letter'?letter:{}, close: () => {}, switchTab: done => archived.push(done),
     document: {querySelectorAll: () => []}, listView:false,
     commit: (prev,next,after) => {commits.push({prev,next});return after()}
   })
-  const {isProposal, complete, proposalAction, proposalArt, quickRestore} = vm.runInContext(
-    actions + '\n;({isProposal, complete, proposalAction, proposalArt, quickRestore})', ctx)
-  const entry = {id:'o22', art:22, done:''}
+  const {isProposal, complete, proposalAction, proposalArt, quickRestore, displayBody, summary} = vm.runInContext(
+    actions + '\n;({isProposal, complete, proposalAction, proposalArt, quickRestore, displayBody, summary})', ctx)
+  const entry = {id:'o22', art:22, done:'', body:'question'}
+  assert.equal(displayBody(entry),'question')
   assert(!isProposal({id:'o21',art:21}))
   assert(isProposal(entry))
   assert.equal(proposalArt(entry),22)
@@ -183,6 +185,9 @@ test('one answer, two illustrations and automatic archiving after five seconds',
   assert.deepEqual({...next}, {...entry,done:'2026-01-01'})
   assert.match(proposalAction(next), /disabled[^>]*>승낙했어요/)
   assert.equal(proposalArt(next),23)
+  assert.equal(letter.textContent,'고마워!!')
+  assert.equal(displayBody(next),'고마워!!')
+  assert.equal(summary(next),'고마워!!')
   assert.deepEqual(films,[23])
   assert.equal(archived.length,0)
   assert.equal(timers[0].ms,5000)
@@ -194,8 +199,11 @@ test('one answer, two illustrations and automatic archiving after five seconds',
   quickRestore(next)
   assert.equal(commits[1].next.done,'')
   assert.equal(proposalArt(commits[1].next),22)
+  assert.equal(displayBody(commits[1].next),'question')
   assert.deepEqual(archived,[true,false])
-  const ordinary = complete({id:'o1',art:1,done:'',memo:'test'})
+  const ordinary = complete({id:'o1',art:1,done:'',body:'body',memo:'test'})
+  assert.equal(displayBody(commits[2].next),'body')
+  assert.equal(summary(commits[2].next),'test')
   assert.equal(archived.length,2)
   assert.equal(timers[1].ms,5000)
   timers[1].fn()

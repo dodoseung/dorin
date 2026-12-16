@@ -58,6 +58,9 @@ const api=async data=>{
 const isProposal=item=>item.id==='o22';
 // The illustration follows the answer. The journal still contains one entry.
 const proposalArt=item=>item.done?23:22;
+// Keep the original question in the journal so undo can show it again.
+const displayBody=item=>isProposal(item)&&item.done?'고마워!!':item.body;
+const summary=item=>(item.done&&item.memo)||displayBody(item);
 function showMovedItem(item){
   close();
   switchTab(!!item.done);
@@ -76,7 +79,10 @@ function complete(item){
     const button=$('#record');
     const special=isProposal(item);
     button.innerHTML=icon('check',19)+(special?'승낙했어요':'완료했어요');
-    if(special)field.film($('.theater canvas'),proposalArt(next));
+    if(special){
+      $('#storyCopy .letter').textContent=displayBody(next);
+      field.film($('.theater canvas'),proposalArt(next));
+    }
     // Count from the tap, including network time. Never close on a failed save.
     await new Promise(resolve=>setTimeout(resolve,Math.max(0,until-performance.now())));
     showMovedItem(next);
@@ -378,7 +384,7 @@ function start(){
   <div id="snack" role="status" hidden></div>
   <dialog id="sheet" aria-labelledby="heading"><div id="dialogInner"></div><p role="alert" id="issue" hidden></p></dialog>`;
   field=StoryField.create({source:sourceURL,open:detail});
-  layout?.mount({field,icon,people:album.people,categories,dateText});
+  layout?.mount({field,icon,people:album.people,categories,dateText,summary});
   $('#new').onclick=()=>edit();
   $('#share').onclick=preview?previewCode:share;
   if(preview){
@@ -448,7 +454,7 @@ function draw(){
   $('#list').innerHTML=listView?`${icon('grid',19)}<span>그림</span>`:`${icon('list',19)}<span>목록</span>`;
   $('#list').title=listView?'움직이는 그림':'목록';
   $('#list').setAttribute('aria-label',$('#list').title);
-  const list=all.filter(i=>!!i.done===archive&&(filter<0||i.cat===filter)&&[i.title,i.body,i.memo,i.done,categories[i.cat]].join(' ').toLowerCase().includes(query));
+  const list=all.filter(i=>!!i.done===archive&&(filter<0||i.cat===filter)&&[i.title,displayBody(i),i.memo,i.done,categories[i.cat]].join(' ').toLowerCase().includes(query));
   if(archive)list.sort((a,b)=>b.done.localeCompare(a.done));
   shown=list;
   const cards=$('#cards');
@@ -472,7 +478,7 @@ function draw(){
     <button data-id="${esc(i.id)}" class="peek" aria-label="${esc(i.title)} 자세히 보기">
       <span class="art">${illustration(i.art)}</span>
       <span class="caption"><span class="meta">${catLabel(i.cat)}${i.done?`<time datetime="${i.done}">${dateText(i.done)}</time>`:''}</span>
-      <strong>${esc(i.title)}</strong>${listView&&(i.memo||i.body)?`<span class="summary">${esc((archive&&i.memo)||i.body)}</span>`:''}</span>
+      <strong>${esc(i.title)}</strong>${summary(i)?`<span class="summary">${esc(summary(i))}</span>`:''}</span>
     </button>
     ${isProposal(i)?'':`<button class="mark ${i.done?'marked':''}" data-id="${esc(i.id)}" data-action="check" aria-label="${esc(i.title)} ${i.done?'완료 취소':'완료'}" title="${i.done?'완료 취소':'완료'}"><span>${icon('check',17)}</span></button>`}
   </article>`).join('');
@@ -530,7 +536,7 @@ function detail(item){
     <div class="storyPanel">
       <div id="storyCopy">
         <h2 id="heading">${esc(item.title)}</h2>
-        <p class="letter">${esc(item.body)}</p>
+        <p class="letter"${isProposal(item)?' aria-live="polite"':''}>${esc(displayBody(item))}</p>
         ${item.done&&item.memo?`<div class="memory"><b>이날의 기록</b><p>${esc(item.memo)}</p></div>`:''}
       </div>
       <button id="readMore" type="button" aria-controls="storyCopy" aria-label="아래 내용 읽기" hidden>${icon('down',17)}</button>
