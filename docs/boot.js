@@ -9,12 +9,12 @@
   const sheet = ['book', 'post', 'night'].includes(design) ? 'editions' : 'gallery';
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = './' + sheet + '.css?v=album32';
+  style.href = './' + sheet + '.css?v=album33';
   document.head.appendChild(style);
 
   // Preserve the original runtime order, including the preview layout before the journal.
-  const scripts = ['./qr.js', './frames.js?v=album32', './air.js', './world.js?v=album32',
-    './' + sheet + '.js?v=album32', './journal.js?v=album32'];
+  const scripts = ['./qr.js', './frames.js?v=album33', './air.js', './world.js?v=album33',
+    './' + sheet + '.js?v=album33', './journal.js?v=album33'];
   function loadNext() {
     if (!scripts.length) return;
     const script = document.createElement('script');

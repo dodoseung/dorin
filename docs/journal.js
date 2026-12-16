@@ -263,6 +263,8 @@ function withCategory(data,name){
 const media=new Map();
 async function sourceURL(name){
   if(local)return local.assets[name]||local.art[Number(name)];
+  // Older releases still read the single-pose files at the original URLs.
+  if(name==='act23'||name==='sm23')name+='v2';
   if(!media.has(name))media.set(name,(async()=>{
     if(!/^[a-zA-Z0-9_-]+$/.test(album.folder)||!/^[a-zA-Z0-9_-]+$/.test(name))throw new Error();
     const response=await fetch('./'+album.folder+'/'+name+'.bin'+(/^(?:act|sm)\d+$/.test(name)?'?v=hairE29':''),{
