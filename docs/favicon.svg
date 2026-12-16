@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#fff9eb"/><path d="M9 25a15 15 0 0130 0" fill="#ec7957"/><path d="M5 28h38M12 33h24M19 38h10" stroke="#315d51" stroke-width="2.8" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>도링 둘</title>
+  <style>g{fill:#161513}@media(prefers-color-scheme:dark){g{fill:#faf9f6}}</style>
+  <g>
+    <ellipse cx="29" cy="46" rx="18.8" ry="33.8" transform="rotate(-22 29 46)"/>
+    <ellipse cx="75.5" cy="55" rx="15.3" ry="26" transform="rotate(26 75.5 55)"/>
+  </g>
+</svg>

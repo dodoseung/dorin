@@ -97,7 +97,7 @@ test('the proposal is available before the rest of the encrypted artwork, includ
   assert((await app.get(root,'navigate')).ok)
   assert((await app.get(root+'index.html?design=night','navigate')).ok)
   for(const file of files)assert((await app.get(file)).ok)
-  for(const file of ['boot.js','sync.js','world.js','journal.js'])assert((await app.get(root+file+'?v=album39')).ok)
+  for(const file of ['favicon.svg','boot.js','sync.js','world.js','journal.js'])assert((await app.get(root+file+'?v=album39')).ok)
   assert((await app.get(root+'qr.js')).ok)
   assert.equal(app.requests.length,2)
   assert.equal((await app.prepare()).at(-1).ok,true)
