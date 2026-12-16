@@ -324,7 +324,9 @@ async function sourceURL(name){
   if(/^(?:act|sm)(?:22|23)$/.test(name))name+='v2';
   if(!media.has(name))media.set(name,(async()=>{
     if(!/^[a-zA-Z0-9_-]+$/.test(album.folder)||!/^[a-zA-Z0-9_-]+$/.test(name))throw new Error();
-    const path='./'+album.folder+'/'+name+'.bin'+(/^(?:act|sm)18$/.test(name)?'?v=classic2':/^(?:act|sm)\d+$/.test(name)?'?v=hairE29':'');
+    const motion=/^(?:act|sm)(\d+)$/.exec(name);
+    const revision=motion&&({3:'smileA1',18:'classic2'}[motion[1]]||'hairE29');
+    const path='./'+album.folder+'/'+name+'.bin'+(revision?'?v='+revision:'');
     async function decode(response){
       if(!response?.ok)throw new Error();
       const bytes=new Uint8Array(await response.arrayBuffer());

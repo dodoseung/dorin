@@ -75,7 +75,7 @@
   }
   // Every drawing is placed in a 512-unit square. The atlas records the source
   // rectangle and its measured offset from the scene's stationary landmarks.
-  const lockBelow={"3":248,"4":307,"5":205,"6":393,"10":376,"11":445,"12":200,"13":312,"15":296,"16":306,"18":310,"19":248,"21":317,"22":328,"23":262};
+  const lockBelow={"3":253,"4":307,"5":205,"6":393,"10":376,"11":445,"12":200,"13":312,"15":296,"16":306,"18":310,"19":248,"21":317,"22":328,"23":262};
   const strips=new WeakMap();
   function surface(w,h){
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;return canvas;
@@ -251,7 +251,7 @@
   }
   function sheetAlpha(image,number){
     // Treat the translucent paper in these cels as a matte at render time.
-    const stops=({"1":[117,219],"2":[70,226],"3":[227,247]})[number]||[4,251];
+    const stops=({"1":[117,219],"2":[70,226]})[number]||[4,251];
     if(!stops)return image;
     const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
     const ctx=c.getContext('2d');ctx.drawImage(image,0,0);

@@ -86,7 +86,10 @@ test('the proposal is available before the rest of the encrypted artwork, includ
   const art=readdirSync(new URL(localFolder+'/',docs)).filter(name=>name.endsWith('.bin')&&name!=='snapshot.bin')
   assert.deepEqual(app.requests.map(path=>new URL(path).pathname.split('/').pop()).sort(),art.sort())
   assert(app.requests.includes(root+folder+'/act1.bin?v=hairE29'))
-  for(const kind of ['sm','act'])assert(app.requests.includes(root+folder+'/'+kind+'18.bin?v=classic2'))
+  for(const kind of ['sm','act']){
+    assert(app.requests.includes(root+folder+'/'+kind+'3.bin?v=smileA1'))
+    assert(app.requests.includes(root+folder+'/'+kind+'18.bin?v=classic2'))
+  }
   app.disconnect()
   const files=app.requests.slice()
   app.requests.length=0
