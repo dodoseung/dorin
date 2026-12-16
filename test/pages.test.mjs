@@ -61,20 +61,20 @@ test('client uses relative paths and a fixed API with no browser credentials', (
   const html = text('index.html'), js = text('journal.js')
   assert(html.includes('no-referrer') && html.includes('noindex'))
   assert(html.includes("connect-src 'self' " + api + ";"))
-  assert(!html.includes(origin))
   assert(js.includes("const bookURL='"+api+"'")&&js.includes("fetch(bookURL,") && js.includes("credentials:'omit'"))
   assert(js.includes("redirect:'error'"))
   assert(js.includes("const path='./'+album.folder") && js.includes('fetch(path,'))
   for (const file of publicFiles.filter(f => /\.(js|css|html)$/.test(f))) {
+    assert(!text(file).includes('chatgpt.site'), 'previous site referenced in ' + file)
     assert(!/(?:\b(?:src|href)=["']|url\(["']?)\/(?!\/)/.test(text(file)), 'root-relative asset in ' + file)
     if(file.endsWith('.js')) new vm.Script(text(file), {filename:file})
   }
 })
 
-test('QR generation supports the original and Pages links with a throwaway key', () => {
+test('QR generation supports direct Doring links with a throwaway key', () => {
   const ctx = vm.createContext({TextEncoder, URL})
   new vm.Script(text('qr.js')).runInContext(ctx)
-  for(const base of [origin+'/',pages]) {
+  for(const base of [pages,pages+'index.html']) {
     const link = base + '#' + randomBytes(32).toString('base64url')
     assert(ctx.CardQR.webAddress(link) === link)
     const matrix = ctx.CardQR.matrix(link)
@@ -83,7 +83,7 @@ test('QR generation supports the original and Pages links with a throwaway key',
   }
 })
 
-test('base page reports only invalid links and opens either Doring address', () => {
+test('only direct Doring links open the journal', () => {
   const js = text('journal.js')
   const parser = js.slice(js.indexOf('const validKey='), js.indexOf('let shareURL='))
   const form = js.slice(js.indexOf('function locked('), js.indexOf('async function boot('))
@@ -110,14 +110,14 @@ test('base page reports only invalid links and opens either Doring address', () 
     fields['#connect'].onsubmit({ preventDefault() {} })
   }
   const key = randomBytes(32).toString('base64url')
-  for (const bad of [pages, 'https://example.org/#' + key]) {
+  for (const bad of [pages, origin + '/#' + key, 'https://example.org/#' + key]) {
     submit(bad)
     assert.ok(fields['#linkNote'].textContent.trim())
     assert.equal(attrs.get('aria-invalid'), 'true')
     assert.equal(opened.length, 0)
   }
-  for (const base of [origin + '/', pages]) submit(base + '#' + key)
-  assert.deepEqual(opened, [key, key])
+  for (const base of [pages, pages + 'index.html', pages.slice(0,-1)]) submit(base + '#' + key)
+  assert.deepEqual(opened, [key, key, key])
 })
 
 test('first QR visit keeps this tab separate from automatic reopening', async () => {

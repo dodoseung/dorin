@@ -108,3 +108,29 @@ test('configuration rejects public files, unknown hosts, extra secrets and repos
   await assert.rejects(run(), /outside the repository/)
   assert.equal(state.calls, 0)
 })
+
+test('production backups send the proof only to the exact Doring Worker endpoint', async t => {
+  const { state, file, changeConfig } = await fixture(t)
+  const endpoint = 'https://doring-api.dodoseung.workers.dev/api/book'
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push(url)
+    assert.equal(init.redirect, 'error')
+    assert.match(init.headers['x-journal'], /^[a-f0-9]{64}$/)
+    return Response.json({ revision: state.revision, payload: state.payload })
+  })
+  for (const address of [
+    endpoint.replace('dodoseung', 'other'),
+    endpoint.replace('doring-api', 'other'),
+    endpoint.replace('https:', 'http:'),
+    endpoint + '?extra=1',
+    endpoint + '/other'
+  ]) {
+    await changeConfig({ endpoint: address })
+    await assert.rejects(backup(file), /Invalid backup configuration/)
+  }
+  assert.deepEqual(calls, [])
+  await changeConfig({ endpoint })
+  assert.deepEqual(await backup(file), { status: 'created', revision: 1 })
+  assert.deepEqual(calls, [endpoint])
+})

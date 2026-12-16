@@ -11,13 +11,12 @@ const preview=!!layout&&!layout.live;
 let draft;
 const storageKey='our21.paper.v1';
 const validKey=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(value);
-const hosted='https://our21-journal.tastycalf2048.chatgpt.site';
 const bookURL='https://doring-api.dodoseung.workers.dev/api/book';
 const pages='https://dodoseung.github.io/doring/';
 function linkKey(input){
   const url=new URL(CardQR.webAddress(input));
   const site=url.origin+url.pathname;
-  const known=site===hosted+'/'||site===pages||site===pages.slice(0,-1)||site===pages+'index.html';
+  const known=site===pages||site===pages.slice(0,-1)||site===pages+'index.html';
   if(!known||!validKey(url.hash.slice(1)))throw new Error();
   return url.hash.slice(1);
 }

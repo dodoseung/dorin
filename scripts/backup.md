@@ -4,19 +4,19 @@
 
 ## 설정과 실행
 
-Node.js 24.7 이상에서 실행합니다. 저장소와 동기화 폴더 밖에 현재 사용자만 읽고 쓸 수 있는 설정 파일을 둡니다. 파일 권한은 `0600`입니다. 아래 세 항목의 예시 값을 모두 바꿉니다.
+Node.js 24.7 이상에서 실행합니다. 저장소와 동기화 폴더 밖에 현재 사용자만 읽고 쓸 수 있는 설정 파일을 둡니다. 파일 권한은 `0600`입니다. 아래 예시에서 `proof`와 `directory`를 설정합니다.
 
 ```json
 {
-  "endpoint": "https://SERVICE.ACCOUNT.workers.dev/api/book",
+  "endpoint": "https://doring-api.dodoseung.workers.dev/api/book",
   "proof": "READ_ONLY_PROOF",
   "directory": "/ABSOLUTE/PATH/TO/PRIVATE/BACKUPS"
 }
 ```
 
-- `endpoint`는 소유한 Worker의 정확한 HTTPS 주소를 사용합니다. 이전 중에는 기존 도링 Sites의 `/api/book`도 허용합니다. 리디렉션은 따르지 않습니다.
-- `proof`는 32바이트 무작위 값을 소문자 16진수 64자로 표현한 읽기 전용 증명입니다. 이 문자열의 UTF-8 바이트를 SHA-256으로 해시한 소문자 16진 문자열을 Worker의 `JOURNAL_READ_CHECK`에 등록합니다. 기존 Sites는 읽기 전용 증명이 없어 이전 중에 한해 기존 `x-journal` 증명이 필요합니다. 이 값은 편집도 가능하므로 별도로 보호합니다. QR이나 복호화 열쇠를 설정에 넣지 않습니다.
-- `directory`는 저장소 밖의 개인 iCloud Drive 백업 폴더 절대 경로입니다. 설정 파일과 복호화 열쇠는 백업 폴더 밖에 따로 보관합니다.
+- `endpoint`는 위에 적힌 도링 전용 Worker 주소만 허용합니다. 리디렉션은 따르지 않습니다.
+- `proof`는 32바이트 무작위 값을 소문자 16진수 64자로 표현한 읽기 전용 증명입니다. 이 문자열의 UTF-8 바이트를 SHA-256으로 해시한 소문자 16진 문자열을 Worker의 `JOURNAL_READ_CHECK`에 등록합니다. QR이나 복호화 열쇠를 설정에 넣지 않습니다.
+- `directory`는 저장소 밖의 개인 백업 폴더 절대 경로입니다. 설정 파일과 복호화 열쇠는 백업 폴더 밖에 따로 보관합니다.
 
 ```sh
 node scripts/backup.mjs /ABSOLUTE/PATH/TO/backup.json

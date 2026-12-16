@@ -3,8 +3,7 @@ import { lstat, mkdir, mkdtemp, open, readFile, realpath, rename, rm } from 'nod
 import path from 'node:path'
 
 const root = await realpath(path.join(import.meta.dirname, '..'))
-const legacy = 'https://our21-journal.tastycalf2048.chatgpt.site/api/book'
-const worker = /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev\/api\/book$/
+const worker = 'https://doring-api.dodoseung.workers.dev/api/book'
 const loopback = /^http:\/\/127\.0\.0\.1:\d+\/api\/book$/
 class BackupError extends Error {}
 
@@ -24,7 +23,7 @@ async function readConfig(file, localTest) {
   }
   const config = JSON.parse(await readFile(file, 'utf8'))
   const { endpoint, proof, directory } = config
-  const allowed = localTest ? loopback.test(endpoint) : endpoint === legacy || worker.test(endpoint)
+  const allowed = localTest ? loopback.test(endpoint) : endpoint === worker
   if (!allowed || typeof endpoint !== 'string' || typeof proof !== 'string' ||
       !/^[a-f0-9]{64}$/.test(proof) || Object.keys(config).length !== 3) {
     throw new BackupError('Invalid backup configuration.')
