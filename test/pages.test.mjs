@@ -292,6 +292,40 @@ test('movie night keeps six painted reflections and dissolves back to the first 
   assert.equal(frameNumber(18, length / 1000), 0)
 })
 
+test('the shared meal keeps the smaller portion through the dissolve and every later pickup', () => {
+  // Trace a point on the pile between the chopsticks back to its source pose.
+  for (const size of [512,280]) {
+    const atlas = {width:3*size, height:2*size}
+    const x = Math.round(236*size/512), y = Math.round(229*size/512)
+    const document = {createElement() {
+      const tile = {getContext:() => ({
+        save(){}, restore(){}, clearRect(){}, scale(){}, clip(){}, fill(){}, resetTransform(){},
+        drawImage(src,sx,sy,sw,sh,dx,dy,w,h) {
+          if (src === atlas) tile.pose = tile.portion = sy/size*3 + sx/size
+          else if (dx<=x && x<dx+w && dy<=y && y<dy+h) tile.portion = src.portion
+        }
+      })}
+      return tile
+    }}
+    const ctx = vm.createContext({document,Path2D:class {}})
+    ctx.window = ctx
+    vm.runInContext(text('frames.js') + '\n' + text('world.js'),ctx)
+    const {renderPair} = ctx.window.StoryField
+    function layers(ms) {
+      const result = []
+      const output = {save(){},restore(){},drawImage(tile){result.push([tile.pose,tile.portion])}}
+      renderPair(output,atlas,19,ms/1000,size/2,size,size,size)
+      return result
+    }
+    for (const start of [0,2772,5544]) {
+      const times = [0,822,1004,1186,1368,1550]
+      times.forEach((ms,j) => assert.deepEqual(layers(start+ms+1),[[j,start===0 && j<2 ? j : 2]]))
+      assert.deepEqual(layers(start+2712),[[5,2],[0,2]])
+    }
+    assert.deepEqual(layers(0),[[0,0]])
+  }
+})
+
 for (const [art, pose] of [[22, 'offering the ring'], [23, 'raising both hands']]) {
   test('proposal shows six cels and rests on the pose of ' + pose, () => {
     const ctx = vm.createContext({window:{}})

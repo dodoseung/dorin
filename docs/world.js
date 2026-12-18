@@ -56,14 +56,16 @@
     // Both rims were drawn in every view. Index those same cels in the
     // order of their spoke angles, even while the passenger lowers her hat.
     const roll=n===2?steps.indexOf(step)%6:0;
+    // Once the diners have lifted their bites, the pickup poses need a smaller serving.
+    const repeatPickup=n===19&&j<2&&time*1000>=length;
     // A short cut between held poses, never replay the handoff, turn or bite backwards.
     const cut=({7:120,8:175,11:120,13:125,17:170,18:190,19:120})[n]||0;
     const mix=cut&&ms>length-cut?ease((ms-length+cut)/cut):0;
-    return {j,mix,ms,roll};
+    return {j,mix,ms,variant:repeatPickup?1:roll};
   }
   function frameNumber(n,time){
-    const {j,mix,roll}=sample(n,time);
-    return j+mix+roll*6;
+    const {j,mix,variant}=sample(n,time);
+    return j+mix+variant*6;
   }
   function bitmap(c,w,h,ratio=renderScale()){
     const cw=Math.max(1,Math.round(w*ratio)),ch=Math.max(1,Math.round(h*ratio));
@@ -130,10 +132,10 @@
     const r=j===1?Math.round(250*sx)-left:patch.width;
     c.drawImage(patch,l,0,r-l,patch.height,left+l,top,r-l,patch.height);
   }
-  function cel(img,id,j,roll=0){
+  function cel(img,id,j,variant=0){
     let list=strips.get(img);
     if(!list){list=[];strips.set(img,list)}
-    const key=j+6*roll;
+    const key=j+6*variant;
     if(list[key])return list[key];
     const a=StoryFrames[id],r=a.frames[j],sx=img.width/a.width,sy=img.height/a.height;
     const W=Math.round(512*sx),H=Math.round(512*sy);
@@ -170,7 +172,8 @@
       c.restore();
     }
     const anchor=0;
-    if(j!==anchor){
+    const reducedPlate=id===19&&(j>2||variant===1);
+    if(j!==anchor||reducedPlate){
       // Copy the static part from a single cel with pixel-aligned boundaries
       // even for the smaller, fractional-resolution mobile drawings.
       function still(x,y,right=512,bottom=512,source=anchor){
@@ -203,8 +206,28 @@
         still(305,172,309,200);still(299,177,305,200);
         still(258,181,320,200);
       }else if(id===19){
-        // Both diners lift their chopsticks. Hold only the resting hand and cup.
         still(312,229,381);
+        if(reducedPlate){
+          // The third pose is the first with both bites lifted. Keep its serving
+          // under the moving chopsticks, tracing their tips on the return.
+          c.save();
+          if(j<2){
+            const tips=j===0?'H255.5L250 235L253 237L258 230L254 239L257.5 240L267 221':
+              'H244.5L241 232L243 233L247 221H249L244 235L247 236L254 221';
+            c.scale(sx,sy);
+            if(j===1){
+              // The inner tip ended at the original food line.
+              c.fillStyle='#90613b';
+              c.fill(new Path2D('M245 221.5H246.5L243.3 231H241.5Z'));
+            }
+            c.clip(new Path2D('M210 221'+tips+'H292V251H210Z'));
+            c.resetTransform();
+          }
+          still(215,221,264,248,2);
+          still(264,230,275,248,2);
+          still(275,235,290,248,2);
+          c.restore();
+        }
       }else if(id===21)still(401,0);
       else if(id===22)still(274,0,512,328);
       else if(id===23){
@@ -214,6 +237,7 @@
       }
     }
     if(id===2){
+      const roll=variant;
       const base=a.frames[0],band=Math.round(365*sy);
       c.clearRect(0,band,W,H-band);c.imageSmoothingEnabled=false;
       const drawRegion=(f,l,t,w,h)=>{
@@ -255,8 +279,8 @@
   // Only the cut back to the start of a one-way action uses a brief dissolve.
   function renderPair(ctx,img,id,t,center,floor,W,H){
     if(!StoryFrames[id]||!img)return;
-    const {j,mix,roll}=sample(id,t);
-    const tile=cel(img,id,j,roll),x=center-W/2,y=floor-H;
+    const {j,mix,variant}=sample(id,t);
+    const tile=cel(img,id,j,variant),x=center-W/2,y=floor-H;
     ctx.imageSmoothingQuality='high';
     if(!mix){
       ctx.drawImage(tile,x,y,W,H);
@@ -269,7 +293,7 @@
     }else{
       ctx.save();ctx.globalAlpha=1-mix;ctx.drawImage(tile,x,y,W,H);
       ctx.globalCompositeOperation='lighter';ctx.globalAlpha=mix;
-      ctx.drawImage(cel(img,id,0),x,y,W,H);ctx.restore();
+      ctx.drawImage(cel(img,id,0,id===19?1:0),x,y,W,H);ctx.restore();
     }
   }
   function sheetAlpha(image,number){
