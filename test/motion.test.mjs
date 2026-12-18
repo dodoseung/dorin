@@ -22,7 +22,7 @@ test('a deliberate drag or quick flick pages in either direction, small or rever
   }
 })
 
-function harness(reduced=false){
+function harness(reduced=false,area='.theater',nextModel){
   let raf,now=0,rendered=0,closed=0,busy=false
   const elements=new Map()
   class Element extends EventTarget{
@@ -31,7 +31,7 @@ function harness(reduced=false){
     clientWidth=354
     clientHeight=300
     setAttribute(){}
-    setPointerCapture(){}
+    setPointerCapture(id){this.captured=id}
     append(){}
     prepend(child){this.firstChild=child}
     remove(){}
@@ -45,17 +45,18 @@ function harness(reduced=false){
   const sheet=new Element()
   sheet.open=true
   const stage=sheet.querySelector('.theater')
+  const target=sheet.querySelector(area)
   const document={querySelector:()=>sheet,querySelectorAll:()=>[],createElement:()=>new Element()}
   const {bind}=motion({document,AbortController,navigator:{},matchMedia:()=>({matches:reduced}),
     requestAnimationFrame:cb=>{raf=cb;return 1},cancelAnimationFrame:()=>raf=null,performance:{now:()=>now}})
   const card={id:'a',art:1},second={id:'b',art:2},last={id:'c',art:5}
   const model=bind({item:card,opening:false,field:{warm(){},poster(){}},neighbour:dir=>dir>0?second:last,
     tint:item=>String(item.art-1),
-    copyHTML:()=>'',render:()=>rendered++,busy:()=>busy,close:()=>closed++})
+    copyHTML:()=>'',render:()=>{rendered++;return nextModel},busy:()=>busy,close:()=>closed++})
   function pointer(type,x,y){
     const e=new Event(type)
     Object.defineProperty(e,'timeStamp',{value:now+=125})
-    stage.dispatchEvent(Object.assign(e,{button:0,isPrimary:true,pointerId:2,clientX:x,clientY:y}))
+    target.dispatchEvent(Object.assign(e,{button:0,isPrimary:true,pointerId:2,clientX:x,clientY:y}))
   }
   function flush(){
     const callback=raf
@@ -67,8 +68,56 @@ function harness(reduced=false){
     pointer('pointermove',dx,dy)
     pointer(event,dx,dy)
   }
-  return {sheet,stage,pointer,drag,flush,model,lock(){busy=true},counts:()=>[rendered,closed]}
+  return {sheet,stage,target,pointer,drag,flush,model,lock(){busy=true},counts:()=>[rendered,closed]}
 }
+
+test('swiping the story blends the artwork and pages in either direction',()=>{
+  for(const [dx,tint] of [[-180,'1'],[180,'4']]){
+    const h=harness(false,'.inside')
+    h.pointer('pointerdown',0,0)
+    h.pointer('pointermove',dx,12)
+    assert.equal(h.stage.firstChild.dataset.tint,tint)
+    assert.equal(h.stage.firstChild.style.opacity,'0.5')
+    h.pointer('pointerup',dx,12)
+    h.flush()
+    assert.deepEqual(h.counts(),[1,0])
+    h.model.dispose()
+  }
+})
+
+test('vertical reading and button presses in the story never pull or page the card',()=>{
+  const h=harness(false,'.inside')
+  for(const [dx,dy] of [[0,150],[-110,-160],[140,130]]){
+    h.pointer('pointerdown',0,0)
+    h.pointer('pointermove',dx,dy)
+    assert.equal(h.sheet.style.transform,undefined)
+    assert.equal(h.sheet.dataset.turning,undefined)
+    h.pointer('pointerup',dx,dy)
+    h.flush()
+  }
+  delete h.target.captured
+  h.target.closest=selector=>selector.includes('button')
+  h.drag(-180,0)
+  assert.equal(h.target.captured,undefined)
+  h.flush()
+  assert.deepEqual(h.counts(),[0,0])
+  h.model.dispose()
+})
+
+test('a second touch in the story keeps its scroll behavior across an unfinished turn',()=>{
+  const next=harness(true,'.inside'),first=harness(false,'.inside',next.model)
+  first.drag(-180,0)
+  first.pointer('pointerdown',0,0)
+  assert.deepEqual(first.counts(),[1,0])
+  assert.equal(next.target.captured,2)
+  next.pointer('pointermove',0,160)
+  next.pointer('pointerup',0,160)
+  assert.deepEqual(next.counts(),[0,0])
+  next.drag(-180,0)
+  assert.deepEqual(next.counts(),[1,0])
+  first.model.dispose()
+  next.model.dispose()
+})
 
 test('the gallery tint follows the drag in either direction and returns on cancellation',()=>{
   const h=harness(),wash=h.stage.firstChild

@@ -370,8 +370,12 @@ body[data-design=print]{--edge:clamp(32px,4.8vw,116px);--nav:114px}
 #sheet.detail #dialogInner{touch-action:manipulation}
 #sheet.detail .actions #record:disabled{opacity:1;background:#393633;color:white}
 
-/* The artbook's image area handles paging and downward dismissal.
-   Text remains a native scroll area, including when motion is reduced. */
+/* Both regions page horizontally. Only the artwork pulls down to close. */
+[data-design=print] #sheet.detail :is(.inside,#storyCopy){touch-action:pan-y pinch-zoom}
+[data-design=print] #sheet.detail :is(.meta,.storyPanel){cursor:grab}
+[data-design=print] #sheet.detail[data-dragging] .inside{
+  user-select:none;-webkit-user-select:none;cursor:grabbing
+}
 [data-design=print] #sheet.detail{transform-origin:0 0}
 [data-design=print] #sheet.detail::backdrop{opacity:var(--veil,1)}
 [data-design=print] #cast .exhibit.motionOrigin{visibility:hidden}
@@ -379,7 +383,7 @@ body[data-design=print]{--edge:clamp(32px,4.8vw,116px);--nav:114px}
 [data-design=print] #sheet.detail .theater :is(.big,.stationery){
   touch-action:pinch-zoom;user-select:none;-webkit-user-select:none;cursor:grab
 }
-[data-design=print] #sheet.detail[data-dragging] .theater :is(.big,.stationery){cursor:grabbing}
+[data-design=print] #sheet.detail[data-dragging] :is(.big,.stationery,.meta,.storyPanel){cursor:grabbing}
 [data-design=print] #sheet.detail .theater button{z-index:1}
 [data-design=print] #sheet.detail .dismiss{z-index:2}
 [data-design=print] #sheet.detail .motionPicture,
