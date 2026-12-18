@@ -109,6 +109,27 @@
     layer(3,0,0,'M10 300H108Q150 307 161 260L193 337 211 358 187 384 155 399 144 413 98 389 60 377 40 365H10Z');
     layer(j,...saunaArms[j]);
   }
+  function weddingSun(c,img,a,j,sx,sy){
+    // Use the fully open sky in every pose. Lift it just clear of the raised
+    // hands, feathering only the clouds outside the old and new sun discs.
+    const sky=a.frames[5],x=230,y=68,size=40;
+    const patch=surface(Math.round(size*sx),Math.round(size*sy));
+    const p=patch.getContext('2d');
+    p.scale(patch.width/size,patch.height/size);
+    p.drawImage(img,(sky.x-sky.ax+a.left+x+1)*sx,(sky.y-sky.ay+a.top+y+6)*sy,
+      size*sx,size*sy,0,0,size,size);
+    // The fourth pose needs a tighter halo to leave the fingers untouched.
+    const fade=j===3?p.createRadialGradient(17.5,17,12,17.5,17,14)
+                    :p.createRadialGradient(19,21,16,19,21,20);
+    fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent');
+    p.globalCompositeOperation='destination-in';
+    p.fillStyle=fade;p.fillRect(0,0,size,size);
+    // Only the narrow opening between the doors is visible in pose two.
+    const left=Math.round(x*sx),top=Math.round(y*sy);
+    const l=j===1?Math.round(245*sx)-left:0;
+    const r=j===1?Math.round(250*sx)-left:patch.width;
+    c.drawImage(patch,l,0,r-l,patch.height,left+l,top,r-l,patch.height);
+  }
   function cel(img,id,j,roll=0){
     let list=strips.get(img);
     if(!list){list=[];strips.set(img,list)}
@@ -123,6 +144,7 @@
       return list[key]=tile;
     }
     c.drawImage(img,r.x*sx,r.y*sy,r.w*sx,r.h*sy,(r.ax-a.left)*sx,(r.ay-a.top)*sy,r.w*sx,r.h*sy);
+    if(id===8&&j!==0)weddingSun(c,img,a,j,sx,sy);
     if(id===8&&j===0){
       // Keep the closed doors and joined hands. Register the groom to the second pose.
       const stance=cel(img,id,1);
