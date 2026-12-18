@@ -268,8 +268,6 @@ html:has(#book){background:#fff}
   --logo-height:114px;--logo-size:3.12rem;--top-gap:0px;
   padding:calc(env(safe-area-inset-top,0px) + var(--top-gap)) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)
 }
-/* Leave clear space below the translucent top edge on iPhone, even when Safari reports zero inset. */
-@media(max-width:739px) and (orientation:portrait){#book{--top-gap:4px}}
 @media(max-width:1020px){#book{--logo-height:84px;--logo-size:2.62rem}}
 @media(max-width:739px){#book{--logo-height:72px;--logo-size:2.3rem}}
 @media(max-height:520px) and (orientation:landscape){#book{--logo-height:52px;--logo-size:1.82rem}}
