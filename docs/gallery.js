@@ -39,7 +39,8 @@
     api=options;
     const nav=$('.nav'),toolbar=$('.tools'),brand=$('.brand h1'),menu=add('button','menuIcon');
     brand.setAttribute('aria-label','dorin');
-    brand.innerHTML='<span class="bookName" aria-hidden="true">dorin</span>';
+    brand.innerHTML='<button type="button" class="bookName" aria-label="dorin 약속 탭으로 이동">dorin</button>';
+    brand.querySelector('.bookName').onclick=()=>$('#wish').click();
     menu.setAttribute('aria-label','메뉴 열기');
     menu.setAttribute('aria-haspopup','dialog');
     menu.innerHTML=lines;
@@ -80,15 +81,6 @@
       if(!document.body.classList.contains('reading'))index.click();
       $('#query').focus();
     };
-    const back=add('button','backToArt','그림 보기');
-    back.setAttribute('aria-label','그림 보기');
-    back.innerHTML=api.icon('grid',19)+'<span>그림 보기</span>';
-    back.onclick=()=>index.click();
-    toolbar.prepend(back);
-    const state=add('button','currentRoom','이룬 약속');
-    state.setAttribute('aria-label','약속으로 돌아가기');
-    state.onclick=()=>$('#wish').click();
-    nav.append(state);
     const syncGrid=()=>{
       const view=$('#viewport').hidden?'list':columns;
       for(const b of panel.querySelectorAll('.gridOptions button')){
