@@ -13,11 +13,10 @@ const storageKey='our21.paper.v1';
 const validKey=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(value);
 const bookURL='https://doring-api.dodoseung.workers.dev/api/book';
 const pages='https://dodoseung.github.io/dorin/';
-const previousPages='https://dodoseung.github.io/doring/';
 function linkKey(input){
   const url=new URL(CardQR.webAddress(input));
   const site=url.origin+url.pathname;
-  const known=[pages,previousPages].some(base=>site===base||site===base.slice(0,-1)||site===base+'index.html');
+  const known=site===pages||site===pages.slice(0,-1)||site===pages+'index.html';
   if(!known||!validKey(url.hash.slice(1)))throw new Error();
   return url.hash.slice(1);
 }
@@ -553,7 +552,7 @@ function start(){
   <div id="snack" role="status" hidden></div>
   <dialog id="sheet" aria-labelledby="heading"><div id="dialogInner"></div><p role="alert" id="issue" hidden></p></dialog>`;
   field=StoryField.create({source:sourceURL,open:detail});
-  layout?.mount({field,icon,people:album.people,categories,dateText,summary});
+  layout?.mount({field,icon,openHome,people:album.people,categories,dateText,summary});
   $('#new').onclick=()=>edit();
   $('#share').onclick=preview?previewCode:share;
   if(preview){
@@ -599,8 +598,13 @@ function start(){
   $('#cards').onclick=$('#blank').onclick=handleClick;
   draw();
 }
-function switchTab(next){
-  if(archive!==next)$('#viewport').scrollTop=0;
+function openHome(){
+  listView=false;
+  switchTab(false,true);
+}
+function switchTab(next,home=false){
+  $('#meadow').classList.toggle('singleColumn',home);
+  if(home||archive!==next)$('#viewport').scrollTop=0;
   archive=next;filter=-1;query='';
   $('#query').value='';$('#catalog').scrollTop=0;
   draw();

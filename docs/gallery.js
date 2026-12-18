@@ -39,8 +39,16 @@
     api=options;
     const nav=$('.nav'),toolbar=$('.tools'),brand=$('.brand h1'),menu=add('button','menuIcon');
     brand.setAttribute('aria-label','dorin');
-    brand.innerHTML='<button type="button" class="bookName" aria-label="dorin 약속 탭으로 이동">dorin</button>';
-    brand.querySelector('.bookName').onclick=()=>$('#wish').click();
+    brand.innerHTML='<button type="button" class="bookName" aria-label="dorin 약속 1열 그림 보기">dorin</button>';
+    function setColumns(choice){
+      columns=choice;
+      document.body.dataset.phoneColumns=choice;
+      try{if(!preview)localStorage.setItem(columnsKey,choice)}catch{}
+    }
+    brand.querySelector('.bookName').onclick=()=>{
+      setColumns('1');
+      api.openHome();
+    };
     menu.setAttribute('aria-label','메뉴 열기');
     menu.setAttribute('aria-haspopup','dialog');
     menu.innerHTML=lines;
@@ -119,11 +127,9 @@
       const stop=shell.getBoundingClientRect().top;
       const anchor=shell.scrollTop>0&&all.find(el=>el.getBoundingClientRect().bottom>stop+50);
       if(choice){
-        if(choice!==columns){
-          columns=choice;
-          document.body.dataset.phoneColumns=columns;
-          try{if(!preview)localStorage.setItem(columnsKey,columns)}catch{}
-        }else if(!shell.hidden)return;
+        if(choice!==columns)setColumns(choice);
+        else if(!shell.hidden)return;
+        $('#meadow').classList.remove('singleColumn');
         if(shell.hidden){index.click();return}
       }else{
         active=b.dataset.look;

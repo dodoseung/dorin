@@ -11,7 +11,7 @@ const names = readdirSync(docs, { recursive: true })
 const read = file => readFileSync(path.join(docs, file))
 const text = file => read(file).toString('utf8')
 const pages = 'https://dodoseung.github.io/dorin/'
-const origin = 'https://our21-journal.tastycalf2048.chatgpt.site'
+const retired = 'https://dodoseung.github.io/doring/'
 const api = 'https://doring-api.dodoseung.workers.dev/api/book'
 const publicFiles = [
   'manifest.webmanifest','launch-1206x2622.png','icon-192.png','icon-512.png','icon-maskable.png','apple-touch-icon.png',
@@ -64,7 +64,7 @@ test('the installed app stays in the dorin subdirectory without URL credentials'
   assert.match(html, /<title>dorin<\/title>/)
   assert.match(html, /<h1 class="entryBrand">dorin<\/h1>/)
   assert.match(text('gallery.js'), /<strong>dorin<\/strong>/)
-  assert.match(text('gallery.js'), /<button type="button" class="bookName" aria-label="dorin 약속 탭으로 이동">dorin</)
+  assert.match(text('gallery.js'), /<button type="button" class="bookName" aria-label="dorin 약속 1열 그림 보기">dorin</)
   assert.doesNotMatch(text('gallery.js'), /currentRoom|backToArt/)
   assert.match(text('editions.js'), /class="bookTitle">dorin</)
   assert.match(text('qr.js'), /aria-label="dorin 웹페이지 QR 코드"/)
@@ -140,14 +140,14 @@ test('the password form accepts only dorin links as a paste fallback', () => {
     fields['#connect'].onsubmit({ preventDefault() {} })
   }
   const key = randomBytes(32).toString('base64url')
-  for (const bad of [pages, origin + '/#' + key, 'https://example.org/#' + key]) {
+  for (const bad of [pages, retired + '#' + key, 'https://example.org/#' + key]) {
     submit(bad)
     assert.ok(fields['#linkNote'].textContent.trim())
     assert.equal(attrs.get('aria-invalid'), 'true')
     assert.equal(opened.length, 0)
   }
-  for (const base of [pages, pages + 'index.html', pages.slice(0,-1), 'https://dodoseung.github.io/doring/']) submit(base + '#' + key)
-  assert.deepEqual(opened, [key, key, key, key])
+  for (const base of [pages, pages + 'index.html', pages.slice(0,-1)]) submit(base + '#' + key)
+  assert.deepEqual(opened, [key, key, key])
 })
 
 test('password and QR entry have no storage choice and save only verified, encrypted connections', async () => {

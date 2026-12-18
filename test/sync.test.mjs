@@ -252,3 +252,28 @@ test('oversized writes and invalid acknowledgements do not replace confirmed dat
   await assert.rejects(invalid.save({...db.album,items:[]},7))
   assert.deepEqual((await invalid.offline()).album,db.album)
 })
+
+test('retirement only unregisters the former Pages app and removes its assets', async () => {
+  const source=readFileSync(new URL('../docs/sync.js',import.meta.url),'utf8')
+  const scope='https://dodoseung.github.io/dorin/'
+  const previous='https://dodoseung.github.io/doring/'
+  const names=['doring:/doring/:ui:album58','doring:/doring/:art','doring:/dorin/:art','doring:/doring/:pending','other']
+  for(const registered of [previous,'https://dodoseung.github.io/']){
+    let removed=false
+    const deleted=[]
+    const serviceWorker={
+      ready:Promise.resolve({scope}),register:async()=>({scope}),
+      getRegistration:async path=>path===previous?{
+        scope:registered,active:{scriptURL:registered+'sw.js?v=album58'},
+        unregister:async()=>{removed=true}
+      }:null
+    }
+    const navigator={serviceWorker}
+    vm.runInNewContext(source,{URL,navigator,window:{navigator,location:{protocol:'https:'}},
+      document:{currentScript:{src:scope+'sync.js?v=album60'}},
+      caches:{keys:async()=>names,delete:async name=>deleted.push(name)}})
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(removed,registered===previous)
+    assert.deepEqual(deleted,names.slice(0,2))
+  }
+})

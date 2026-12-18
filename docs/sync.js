@@ -144,6 +144,23 @@
       get cached(){return cached}, get volatile(){return !!memory}};
   }
 
+  // Remove only the retired Pages app, after the new worker is ready.
+  // Its encrypted journal, queued edits and sign-in are shared with dorin.
+  async function retireOldApp(){
+    const current=await navigator.serviceWorker.ready;
+    if(current.scope!=='https://dodoseung.github.io/dorin/')return;
+    const oldScope=new URL('../doring/',current.scope).href;
+    const old=await navigator.serviceWorker.getRegistration(oldScope);
+    if(old?.scope===oldScope){
+      const script=old.active?.scriptURL||old.waiting?.scriptURL||old.installing?.scriptURL;
+      if(!script||script.split('?')[0]!==oldScope+'sw.js')return;
+      await old.unregister();
+    }
+    for(const name of await caches.keys()){
+      if(/^doring:\/doring\/:(art|ui:album[0-9]+)$/.test(name))await caches.delete(name);
+    }
+  }
+
   // Cache the public app shell even when installed from the password screen.
   let registration;
   async function install() {
@@ -157,7 +174,9 @@
       return false;
     }
   }
-  if (window.location?.protocol !== 'file:') install();
+  if (window.location?.protocol !== 'file:') {
+    install().then(ok=>{if(ok)return retireOldApp()}).catch(()=>{});
+  }
 
   async function prepare(folder, report) {
     if (!await install()) return report('unavailable');

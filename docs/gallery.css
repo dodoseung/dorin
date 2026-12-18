@@ -178,6 +178,8 @@ body[data-design=print]{--edge:clamp(32px,4.8vw,116px);--nav:114px}
 }
 @media(prefers-reduced-motion:reduce){#cast button.figure:hover .exhibit{translate:none}}
 
+#meadow.singleColumn{--columns:1}
+
 /* Use the same phone breakpoint as the single-column layout, including rotation. */
 .galleryMenu .phoneGrid{display:none}
 @media(max-width:739px), (pointer:coarse) and (orientation:landscape) and (max-height:520px) and (max-width:1024px){
