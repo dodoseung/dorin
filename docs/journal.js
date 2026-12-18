@@ -605,11 +605,12 @@ function start(){
 }
 function openHome(){
   listView=false;
-  switchTab(false,true);
+  switchTab(false);
+  // The gallery must be visible before its scroll position can be reset.
+  $('#viewport').scrollTop=0;
 }
-function switchTab(next,home=false){
-  $('#meadow').classList.toggle('singleColumn',home);
-  if(home||archive!==next)$('#viewport').scrollTop=0;
+function switchTab(next){
+  if(archive!==next)$('#viewport').scrollTop=0;
   archive=next;filter=-1;query='';
   $('#query').value='';$('#catalog').scrollTop=0;
   draw();

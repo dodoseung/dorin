@@ -64,7 +64,7 @@ test('the installed app stays in the dorin subdirectory without URL credentials'
   assert.match(html, /<title>dorin<\/title>/)
   assert.match(html, /<h1 class="entryBrand">dorin<\/h1>/)
   assert.match(text('gallery.js'), /<strong>dorin<\/strong>/)
-  assert.match(text('gallery.js'), /<button type="button" class="bookName" aria-label="dorin 약속 1열 그림 보기">dorin</)
+  assert.match(text('gallery.js'), /<button type="button" class="bookName" aria-label="dorin 약속 갤러리로 돌아가기">dorin</)
   assert.doesNotMatch(text('gallery.js'), /currentRoom|backToArt/)
   assert.match(text('editions.js'), /class="bookTitle">dorin</)
   assert.match(text('qr.js'), /aria-label="dorin 웹페이지 QR 코드"/)
@@ -83,6 +83,27 @@ test('the installed app stays in the dorin subdirectory without URL credentials'
   }
   assert(text('journal.js').includes('비밀번호를 입력하세요'))
   assert(!text('journal.js').includes('QR을 스캔하거나 링크를 붙여'))
+})
+
+test('the banner restores the responsive gallery and only resets columns on phones', () => {
+  const js=text('gallery.js'),journal=text('journal.js')
+  const home=journal.slice(journal.indexOf('function openHome()'),journal.indexOf('function draw(){'))
+  const click=js.slice(js.indexOf("brand.querySelector('.bookName').onclick"),js.indexOf("const share=$('#share')"))
+  for(const phone of [false,true]){
+    const button={},viewport={hidden:true,scrollTop:800}
+    const state={
+      listView:true,archive:true,filter:2,query:'abc',columns:'3',
+      $:selector=>selector==='#viewport'?viewport:{},
+      brand:{querySelector:()=>button},phoneGrid:{},stopMotion(){},
+      getComputedStyle:()=>({display:phone?'block':'none'}),
+      setColumns:value=>state.columns=value,
+      draw:()=>{viewport.hidden=state.listView;viewport.scrollTop=800}
+    }
+    vm.runInNewContext(home+'\nconst api={openHome};\n'+click,state)
+    button.onclick()
+    assert.deepEqual([viewport.hidden,viewport.scrollTop,state.archive,state.filter,state.query],[false,0,false,-1,''])
+    assert.equal(state.columns,phone?'1':'3')
+  }
 })
 
 test('client uses relative paths and a fixed API with no browser credentials', () => {

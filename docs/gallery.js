@@ -71,7 +71,6 @@
       if(pivot<0)pivot=Math.max(0,before.findIndex(r=>r.top+r.width>bounds.top));
       const atTop=shell.scrollTop<1&&pivot===0;
       setColumns(choice);
-      $('#meadow').classList.remove('singleColumn');
       if(shell.hidden||!cards.length)return;
       api.field.fit();
       const anchor=cards[pivot].getBoundingClientRect();
@@ -99,18 +98,12 @@
       });
     }
     brand.setAttribute('aria-label','dorin');
-    brand.innerHTML='<button type="button" class="bookName" aria-label="dorin 약속 1열 그림 보기">dorin</button>';
+    brand.innerHTML='<button type="button" class="bookName" aria-label="dorin 약속 갤러리로 돌아가기">dorin</button>';
     function setColumns(choice){
       columns=choice;
       document.body.dataset.phoneColumns=choice;
       try{if(!preview)localStorage.setItem(columnsKey,choice)}catch{}
     }
-    brand.querySelector('.bookName').onclick=()=>{
-      stopMotion();
-      focused=null;
-      setColumns('1');
-      api.openHome();
-    };
     menu.setAttribute('aria-label','메뉴 열기');
     menu.setAttribute('aria-haspopup','dialog');
     menu.innerHTML=lines;
@@ -138,6 +131,14 @@
         <small>시안에서 바꾼 약속은 저장되지 않아요.</small>
       </div>`);
     $('#book').append(panel);
+    const phoneGrid=panel.querySelector('.phoneGrid');
+    brand.querySelector('.bookName').onclick=()=>{
+      stopMotion();
+      focused=null;
+      // Use the menu's responsive breakpoint without changing phone preferences on desktop.
+      if(getComputedStyle(phoneGrid).display!=='none')setColumns('1');
+      api.openHome();
+    };
     const share=$('#share'),index=$('#list'),create=$('#new');
     share.append(add('span','',preview?'휴대폰에서 시안 열기':'QR 코드'));
     panel.querySelector('.utilities').append(index,share);
