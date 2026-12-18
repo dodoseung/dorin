@@ -313,7 +313,7 @@ html:has(#book){background:#fff}
 @media(prefers-reduced-motion:no-preference){
   #book .arrivalWaiting{opacity:0;pointer-events:none;transition:none}
   #cast .figure.arrival:is(.ready,.missed),#cards .tile.arrival{
-    animation:cardArrival 1.35s cubic-bezier(.22,.6,.32,1) both;transition:none
+    animation:cardArrival 3.2s ease-in-out both;transition:none
   }
 }
 @keyframes cardArrival{

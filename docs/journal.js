@@ -446,31 +446,55 @@ function presentProposal(){
   const button=$((listView?'#cards .peek':'#cast .figure')+'[data-id="o22"]');
   if(!button)return;
   const card=listView?button.closest('.tile'):button;
-  // Leave enough room below the final row for scrollIntoView to center it.
+  // Leave enough room below the final row to center it.
   if(card===card.parentElement.lastElementChild){
     const section=card.parentElement.parentElement;
     const padding=parseFloat(getComputedStyle(section).paddingBottom);
     const space=(pane.clientHeight-card.offsetHeight)/2-padding;
     if(space>0)card.parentElement.style.paddingBottom=space+'px';
   }
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(!reduce){
-    // Wait until the card reaches the visible part of the pane, even after a long swipe sequence.
-    card.classList.add('arrivalWaiting');
-    const observer=new IntersectionObserver(entries=>{
-      if(entries.some(entry=>entry.isIntersecting&&entry.intersectionRatio>=.35))arrive();
-    },{root:pane,threshold:.35});
-    function arrive(){
-      observer.disconnect();
-      clearTimeout(fallback);
-      card.classList.replace('arrivalWaiting','arrival');
-      card.addEventListener('animationend',()=>card.classList.remove('arrival'),{once:true});
-    }
-    const fallback=setTimeout(arrive,2400);
-    observer.observe(card);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  if(reduce.matches){
+    button.focus({preventScroll:true});
+    card.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    return;
   }
-  button.focus({preventScroll:true});
-  card.scrollIntoView({block:'center',inline:'nearest',behavior:reduce?'instant':'smooth'});
+  const start=pane.scrollTop;
+  const offset=card.getBoundingClientRect().top-pane.getBoundingClientRect().top
+    +(card.offsetHeight-pane.clientHeight)/2;
+  const target=Math.max(0,Math.min(start+offset,pane.scrollHeight-pane.clientHeight));
+  const distance=target-start;
+  const duration=Math.abs(distance)<2?0:Math.min(7000,2500+Math.abs(distance)*.6);
+  const controls=new AbortController();
+  card.classList.add('arrivalWaiting');
+  function arrive(){
+    if(!card.classList.replace('arrivalWaiting','arrival'))return;
+    card.addEventListener('animationend',()=>card.classList.remove('arrival'),{once:true});
+  }
+  // Give control back immediately if the reader scrolls or opens another card.
+  function interrupt(){
+    controls.abort();
+    arrive();
+  }
+  for(const type of ['pointerdown','touchstart','wheel','keydown']){
+    window.addEventListener(type,interrupt,{passive:true,signal:controls.signal});
+  }
+  const began=performance.now();
+  function move(now){
+    if(controls.signal.aborted)return;
+    if(!card.isConnected||pane.hidden||$('#sheet').open)return interrupt();
+    const elapsed=Math.max(0,now-began);
+    const t=duration&&!reduce.matches?Math.min(1,elapsed/duration):1;
+    pane.scrollTop=start+distance*(1-Math.cos(Math.PI*t))/2;
+    // Begin the fade during the gentle stop, never while crossing earlier rows.
+    if(t===1||duration-elapsed<=600)arrive();
+    if(t<1)requestAnimationFrame(move);
+    else{
+      controls.abort();
+      button.focus({preventScroll:true});
+    }
+  }
+  requestAnimationFrame(move);
 }
 
 const posters=new Map();
@@ -1057,7 +1081,8 @@ async function boot(supplied,keep){
       }
     }
     if(preview)draft=state;
-    const readingKey=preview?null:'doring.read.'+(local?'offline':await digest('reading:'+secret));
+    // A new reading round, independent of app upgrades, journal data and sign-in.
+    const readingKey=preview?null:'doring.read.v2.'+(local?'offline':await digest('reading:'+secret));
     progress=readingProgress(readingKey);
     start();
     if(readingKey)addEventListener('storage',event=>{

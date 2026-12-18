@@ -89,3 +89,42 @@ test('gallery, count, search and navigation hide the question until final close,
   vm.runInContext('draw()',context)
   assert.equal(presentations.length,1)
 })
+
+test('the card stays hidden on the way down and fades in as the scroll slows to a stop',()=>{
+  const classes=new Set()
+  const control=new EventTarget()
+  const pane={clientHeight:800,scrollHeight:9000,scrollTop:0, getBoundingClientRect:()=>({top:0})}
+  const card={
+    parentElement:{lastElementChild:null},offsetHeight:400,isConnected:true,
+    getBoundingClientRect:()=>({top:8200}),focus(){},addEventListener(){},
+    classList:{
+      add:name=>classes.add(name),
+      replace(from,to){if(!classes.delete(from))return false;classes.add(to);return true}
+    }
+  }
+  let frame
+  const show=vm.runInNewContext(part('function presentProposal()', 'const posters=')+'\npresentProposal',{
+    $:selector=>selector==='#viewport'?pane:selector==='#sheet'?{open:false}:card,
+    window:control,listView:false,performance:{now:()=>0},matchMedia:()=>({matches:false}),
+    AbortController,requestAnimationFrame:callback=>{frame=callback}
+  })
+  show()
+  frame(3500)
+  assert(Math.abs(pane.scrollTop-4000)<1)
+  assert(classes.has('arrivalWaiting'))
+  frame(6500)
+  assert(pane.scrollTop>7800&&pane.scrollTop<8000)
+  assert(classes.has('arrival'))
+  frame(7000)
+  assert.equal(pane.scrollTop,8000)
+
+  classes.clear()
+  pane.scrollTop=0
+  show()
+  frame(1100)
+  control.dispatchEvent(new Event('pointerdown'))
+  const stopped=pane.scrollTop
+  frame(3500)
+  assert.equal(pane.scrollTop,stopped)
+  assert(classes.has('arrival'))
+})
