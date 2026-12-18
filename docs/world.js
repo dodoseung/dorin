@@ -368,11 +368,14 @@
       }
       a.loading=false;
     }
-    function show(list){
-      const active=++epoch;
+    function show(list,append=false){
+      // A new final card should not restart all the visible drawings.
+      const active=append?epoch:++epoch;
       observer?.disconnect();
-      cast.replaceChildren();
-      actors=list.map((item,index)=>{
+      if(!append)cast.replaceChildren();
+      const start=cast.childElementCount;
+      const added=list.slice(start).map((item,offset)=>{
+        const index=start+offset;
         const button=document.createElement('button'),canvas=document.createElement('canvas'),span=document.createElement('span');
         button.type='button';button.className='figure';
         button.dataset.id=item.id;
@@ -393,6 +396,7 @@
         button.onpointerup=button.onpointercancel=button.onpointerleave=()=>a.hold=false;
         return a;
       }).filter(Boolean);
+      actors=append?actors.concat(added):added;
       fit();
       // Decode cels near the viewport. The encrypted source stays
       // cached, but distant actors can release their sheets and canvas backing.

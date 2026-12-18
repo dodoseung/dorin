@@ -217,6 +217,7 @@ body[data-design=print]{--edge:clamp(32px,4.8vw,116px);--nav:114px}
     width:calc(100% - 2 * var(--edge))
   }
   [data-design=print][data-phone-columns="3"] #cast{row-gap:clamp(20px,5.5vw,32px)}
+  [data-design=print][data-phone-columns="3"] #cast .figure[data-drawing="22"]:nth-child(3n+1):last-child{grid-column:2}
   [data-design=print][data-phone-columns="3"] #cast .credit{margin-top:7px}
   [data-design=print][data-phone-columns="3"] #cast button.figure .credit .captionTag{
     display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;

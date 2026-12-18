@@ -396,7 +396,83 @@ Object.assign(icons,{
   landscape:'<path d="M3 19h18L14 7l-4.3 7.2L7 11z"/><circle cx="6" cy="6" r="2.3"/>',
   label:'<path d="M3 3h9l9 9-9 9-9-9Z"/><circle cx="8" cy="8" r="1.5"/>'
 });
-let field,shown=[];
+// Only store original card IDs on this device. The shared album stays intact.
+function readingProgress(key){
+  const original=id=>/^o([1-9]|1[0-9]|2[01])$/.test(id);
+  const seen=new Set();
+  let revealed=false;
+  function merge(){
+    if(!key)return;
+    try{
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(saved==='revealed')revealed=true;
+      if(Array.isArray(saved))for(const id of saved)if(original(id))seen.add(id);
+    }catch{} // Reading still works in memory when site storage is disabled.
+  }
+  function save(){
+    if(!key)return;
+    try{localStorage.setItem(key,JSON.stringify(revealed?'revealed':[...seen]))}catch{}
+  }
+  merge();
+  return {
+    visit(item){
+      if(revealed||!original(item.id)||seen.has(item.id))return;
+      merge();
+      seen.add(item.id);
+      save();
+    },
+    ready(items){
+      // Include originals in the archive. New entries and deleted originals cannot block the reveal.
+      return !revealed&&items.some(isProposal)&&items.every(i=>!original(i.id)||seen.has(i.id));
+    },
+    reveal(){
+      revealed=true;
+      save();
+    },
+    visible(items){
+      // Keep the question last without changing the order in shared storage.
+      const cards=items.filter(i=>!isProposal(i));
+      const proposal=items.find(isProposal);
+      if(revealed&&proposal)cards.push(proposal);
+      return cards;
+    },
+    merge
+  };
+}
+
+let field,shown=[],progress;
+function presentProposal(){
+  const pane=$(listView?'#catalog':'#viewport');
+  const button=$((listView?'#cards .peek':'#cast .figure')+'[data-id="o22"]');
+  if(!button)return;
+  const card=listView?button.closest('.tile'):button;
+  // Leave enough room below the final row for scrollIntoView to center it.
+  if(card===card.parentElement.lastElementChild){
+    const section=card.parentElement.parentElement;
+    const padding=parseFloat(getComputedStyle(section).paddingBottom);
+    const space=(pane.clientHeight-card.offsetHeight)/2-padding;
+    if(space>0)card.parentElement.style.paddingBottom=space+'px';
+  }
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!reduce){
+    // Wait until the card reaches the visible part of the pane, even after a long swipe sequence.
+    card.classList.add('arrivalWaiting');
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting&&entry.intersectionRatio>=.35))arrive();
+    },{root:pane,threshold:.35});
+    function arrive(){
+      observer.disconnect();
+      clearTimeout(fallback);
+      card.classList.replace('arrivalWaiting','arrival');
+      card.addEventListener('animationend',()=>card.classList.remove('arrival'),{once:true});
+    }
+    const fallback=setTimeout(arrive,2400);
+    observer.observe(card);
+  }
+  button.focus({preventScroll:true});
+  card.scrollIntoView({block:'center',inline:'nearest',behavior:reduce?'instant':'smooth'});
+}
+
 const posters=new Map();
 function illustration(n){
   if(!n)return StoryField.letter;
@@ -470,8 +546,10 @@ function start(){
   $('#sheet').oncancel=e=>{if(busy)e.preventDefault()};
   $('#sheet').onclick=e=>{if(e.target===$('#sheet')&&!busy)close()};
   $('#sheet').onclose=()=>{
+    if($('#sheet').open)return;
     copyObserver.disconnect();field.end();document.body.classList.remove('modal');
     $('#dialogInner').replaceChildren();
+    if(progress.ready(album.items))draw();
   };
   document.addEventListener('keydown',e=>{
     if(busy||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,textarea,select'))return;
@@ -487,7 +565,7 @@ function start(){
     if(b.dataset.action==='reset'){switchTab(archive);return}
     if(b.dataset.action==='new'){edit();return}
     if(b.dataset.action==='back'){switchTab(false);return}
-    const item=album.items.find(i=>i.id===b.dataset.id);if(!item)return;
+    const item=shown.find(i=>i.id===b.dataset.id);if(!item)return;
     if(b.dataset.action==='check'&&!isProposal(item)){
       if(item.done)restore(item);
       else{detail(item);complete(item)}
@@ -505,7 +583,13 @@ function switchTab(next){
 function draw(){
   categories.splice(defaults.length,Infinity,...(album.customCategories||[]));
   $('#filter').innerHTML=`<option value="-1">전체</option>${categoryOptions()}`;
-  const all=album.items;
+  const reveal=!$('#sheet').open&&progress.ready(album.items);
+  if(reveal){
+    progress.reveal();
+    archive=!!album.items.find(isProposal).done;
+    filter=-1;query='';$('#query').value='';
+  }
+  const all=progress.visible(album.items);
   const group=all.filter(i=>!!i.done===archive);
   if(filter>=0&&!group.some(i=>i.cat===filter))filter=-1;
   document.body.classList.toggle('reading',listView);
@@ -524,14 +608,18 @@ function draw(){
   $('#list').setAttribute('aria-label',$('#list').title);
   const list=all.filter(i=>!!i.done===archive&&(filter<0||i.cat===filter)&&[i.title,displayBody(i),i.memo,i.done,categories[i.cat]].join(' ').toLowerCase().includes(query));
   if(archive)list.sort((a,b)=>b.done.localeCompare(a.done));
+  const append=reveal&&!listView&&list.length===shown.length+1&&
+    isProposal(list.at(-1))&&shown.every((item,index)=>item===list[index]);
   shown=list;
   const cards=$('#cards');
+  cards.style.removeProperty('padding-bottom');
+  $('#cast').style.removeProperty('padding-bottom');
   $('#viewport').hidden=listView;
   $('#catalog').hidden=!listView;
   $('#blank').hidden=listView||!!list.length;
   cards.innerHTML='';
   if(!listView){
-    field.show(list);
+    field.show(list,append);
   }
   if(!list.length){
     const searching=!!query||filter>=0;
@@ -541,7 +629,10 @@ function draw(){
       <button class="ghost" data-action="${searching?'reset':archive?'back':'new'}">${searching?'전체 보기':archive?'약속 보기':'약속 추가'}</button></section>`;
     return;
   }
-  if(!listView)return;
+  if(!listView){
+    if(reveal)presentProposal();
+    return;
+  }
   cards.innerHTML=list.map((i,idx)=>`<article class="tile">
     <button data-id="${esc(i.id)}" class="peek" aria-label="${esc(i.title)} 자세히 보기">
       <span class="art">${illustration(i.art)}</span>
@@ -551,7 +642,7 @@ function draw(){
     ${isProposal(i)?'':`<button class="mark ${i.done?'marked':''}" data-id="${esc(i.id)}" data-action="check" aria-label="${esc(i.title)} ${i.done?'완료 취소':'완료'}" title="${i.done?'완료 취소':'완료'}"><span>${icon('check',17)}</span></button>`}
   </article>`).join('');
   hydratePictures();
-
+  if(reveal)presentProposal();
 }
 const trashButton=`<button type="button" id="trash" aria-label="약속 삭제" title="약속 삭제">${icon('trash',18)}</button>`;
 const xbtn=`<button class="dismiss square" aria-label="닫기" type="button">${icon('close',23)}</button>`;
@@ -615,6 +706,7 @@ function detail(item){
     </div>${item.done?'<button class="sub" id="undo">약속으로 되돌리기</button>':''}`}
   </div>`,'detail');
   $('#sheet').dataset.item=item.id;
+  progress.visit(item);
   if(journal?.pending&&isProposal(item))connection(online);
   if(item.done)$('#dialogInner').onclick=threeTaps(()=>quickRestore(item));
   layout?.place?.(shown.indexOf(item)+1,shown.length);
@@ -699,9 +791,9 @@ function edit(item){
     commit(item,next,()=>{
       close();switchTab(!!next.done);toast(item?'약속을 수정했어요.':'새 약속을 추가했어요.');
       if(!item){
-        const pane=$(listView?'#catalog':'#viewport');
-        pane.scrollTop=pane.scrollHeight;
-        const added=$(listView?'#cards .tile:last-child':'#cast .figure:last-child');
+        const card=$((listView?'#cards .peek':'#cast .figure')+'[data-id="'+next.id+'"]');
+        const added=listView?card?.closest('.tile'):card;
+        added?.scrollIntoView({block:'nearest'});
         added?.classList.add('highlight');
         setTimeout(()=>added?.classList.remove('highlight'),3300);
       }
@@ -965,7 +1057,15 @@ async function boot(supplied,keep){
       }
     }
     if(preview)draft=state;
+    const readingKey=preview?null:'doring.read.'+(local?'offline':await digest('reading:'+secret));
+    progress=readingProgress(readingKey);
     start();
+    if(readingKey)addEventListener('storage',event=>{
+      if(event.key!==readingKey||event.newValue!==JSON.stringify('revealed'))return;
+      const update=()=>{progress.merge();draw()};
+      if($('#sheet').open)$('#sheet').addEventListener('close',update,{once:true});
+      else update();
+    });
     connection(online);
     prepareOffline();
     if(storageWarning)toast(storageWarning);
