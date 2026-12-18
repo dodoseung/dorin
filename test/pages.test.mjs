@@ -115,7 +115,7 @@ test('the password form accepts only Doring links as a paste fallback', () => {
     setAttribute: (name, value) => attrs.set(name, value),
     removeAttribute: name => attrs.delete(name)
   }
-  const fields = { '#connect button': {}, '#keepOpen': {checked:false}, '#connect': {}, '#journalLink': input, '#linkNote': {} }
+  const fields = { '#connect button': {}, '#connect': {}, '#journalLink': input, '#linkNote': {} }
   const ctx = vm.createContext({
     root, $: id => fields[id], remembered: false, boot: key => opened.push(key),
     location: new URL(pages), URL, TextEncoder
@@ -143,62 +143,44 @@ test('the password form accepts only Doring links as a paste fallback', () => {
   assert.deepEqual(opened, [key, key, key])
 })
 
-test('the password screen remembers the checkbox before login without saving credentials', () => {
-  const js = text('journal.js')
-  const form = js.slice(js.indexOf('function locked('), js.indexOf('async function boot('))
-  const stored = new Map()
-  const storage = {getItem: key => stored.get(key), setItem: (key,value) => stored.set(key,value)}
-  function open(localStorage) {
-    const root = {}, box = {checked:true}
-    const fields = {'#keepOpen':box, '#connect':{}, '#journalLink':{}, '#linkNote':{}, '#connect button':{}}
-    vm.runInNewContext(form+'\nlocked()', {root, $: id => fields[id], remembered:false, localStorage})
-    assert.match(root.innerHTML, /id="keepOpen" checked/)
-    return box
-  }
-  const first=open(storage)
-  assert.equal(first.checked,true)
-  assert.equal(stored.size,0)
-  for (const checked of [false,true]) {
-    const box=open(storage)
-    box.checked=checked
-    box.onchange()
-    assert.deepEqual([...stored],[['doring.keepOpen',String(checked)]])
-    assert.equal(open(storage).checked,checked)
-  }
-  const blocked=open(undefined)
-  blocked.checked=false
-  assert.doesNotThrow(()=>blocked.onchange())
-})
-
-test('first QR visit keeps this tab separate from automatic reopening', async () => {
-  const js = text('journal.js')
-  const prompt = js.slice(js.indexOf('function chooseStorage()'), js.indexOf('function restart()'))
-  const save = js.slice(js.indexOf('let storageWarning='), js.indexOf('if(preview)draft=state'))
-  for (const [button, persistent] of [['#once', false], ['#remember', true]]) {
-    const root = {}, buttons = { '#once': { focus() {} }, '#remember': {} }
-    const writes = [], wrapped = {}
-    // Run the app's own choice and storage branches with no browser or network access.
-    const result = vm.runInNewContext(`${prompt}
-      (async () => {
-        let remembered=false
-        ${save}
-        return {remembered, storageWarning}
-      })()`, {
-      root, $: id => buttons[id], keep: undefined, secret: {}, temporary: null, devices: null, local: false,
-      wrappedLink: async () => wrapped, location: new URL(pages),
-      history: { replaceState: state => writes.push(['tab', state.doringOnce]) },
-      linkStore: (action, value) => writes.push([action, value])
-    })
-    assert.match(root.innerHTML, /도링을 열어볼까요\?/)
-    assert.match(root.innerHTML, /id="once"[^>]*>이번만 열기<\/button>/)
-    assert.match(root.innerHTML, /id="remember"[^>]*>항상 열기<\/button>/)
-    assert.equal(writes.length, 0)
-    buttons[button].onclick()
-    const outcome = await result
-    assert.equal(outcome.remembered, persistent)
-    assert.equal(outcome.storageWarning, '')
-    assert.deepEqual(writes, [[persistent ? 'put' : 'tab', wrapped]])
-  }
+test('password and QR entry have no storage choice and save only verified, encrypted connections', async () => {
+  const js=text('journal.js')
+  assert.doesNotMatch(js,/keepOpen|chooseStorage|storageChoice|항상 열기|이번만 열기/)
+  assert(js.indexOf('await readBook(true)')<js.indexOf("await linkStore('put'"))
+  const helpers=js.slice(js.indexOf('async function savedLink('),js.indexOf('function restart()'))
+  const save=js.slice(js.indexOf('let storageWarning='),js.indexOf('if(preview)draft=state'))
+  const secret=randomBytes(32).toString('base64url')
+  let entry
+  const ctx=vm.createContext({
+    crypto,TextEncoder,TextDecoder,encoder:new TextEncoder(),secret,
+    validKey:key=>key===secret,remembered:false,devices:null,local:false,
+    history:{state:null,replaceState(state){this.state=state}},location:new URL(pages),
+    linkStore:async(action,value)=>{
+      if(action==='get')return entry
+      assert.equal(action,'put')
+      entry=value
+    }
+  })
+  const persist=vm.runInContext(helpers+'\n(async()=>{'+save+'return storageWarning})',ctx)
+  assert.equal(await persist(),'')
+  assert.equal(ctx.remembered,true)
+  assert.equal(entry.deviceKey.extractable,false)
+  assert.equal(await vm.runInContext('savedLink()',ctx),secret)
+  const previous=entry
+  await persist()
+  assert.equal(entry,previous)
+  // Restoring a previously temporary tab promotes its verified connection.
+  ctx.remembered=false
+  ctx.history.state={doringOnce:previous}
+  entry=undefined
+  assert.equal(await vm.runInContext('savedLink(true)',ctx),secret)
+  await persist()
+  assert.equal(ctx.history.state,null)
+  assert.equal(await vm.runInContext('savedLink()',ctx),secret)
+  ctx.remembered=false
+  ctx.linkStore=async()=>{throw new Error('Storage unavailable')}
+  assert.match(await persist(),/다시 인증/)
+  assert.equal(ctx.remembered,false)
 })
 
 test('one answer, two illustrations and automatic archiving after five seconds', async () => {

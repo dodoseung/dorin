@@ -951,18 +951,6 @@ async function wrappedLink(value){
   const box=await crypto.subtle.encrypt({name:'AES-GCM',iv},deviceKey,encoder.encode(value));
   return {deviceKey,iv,box};
 }
-function chooseStorage(){
-  return new Promise(resolve=>{
-    root.innerHTML=`<h1 class="entryBrand">Doring</h1><section class="locked" id="storageChoice" aria-labelledby="openQuestion">
-      <h2 id="openQuestion">도링을 열어볼까요?</h2>
-      <button class="primary" id="once" aria-description="이 탭에서만 열어요. 탭을 복원하면 다시 열릴 수 있어요.">이번만 열기</button>
-      <button class="ghost" id="remember" aria-description="이 브라우저에 연결을 저장해요. 함께 쓰는 사람과 같은 도메인의 다른 페이지에서도 열 수 있어요.">항상 열기</button>
-    </section>`;
-    $('#once').onclick=()=>resolve(false);
-    $('#remember').onclick=()=>resolve(true);
-    $('#once').focus({preventScroll:true});
-  });
-}
 function restart(){
   history.replaceState(null,'',location.pathname+location.search);
   location.reload();
@@ -985,7 +973,7 @@ async function unlockWithPassword(pin){
   const value=await crypto.subtle.decrypt({name:'AES-GCM',iv:box.slice(0,12)},wrappingKey,box.slice(12));
   return toB64(new Uint8Array(value)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 }
-function locked(network=false,invalid=false,retryKey,retryKeep){
+function locked(network=false,invalid=false,retryKey){
   root.innerHTML=`<h1 class="entryBrand">Doring</h1><section class="locked">
     ${network?'<p>기록장을 불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.</p><button class="primary" id="again">다시 열기</button>':`
     <p id="connectHint">비밀번호를 입력하세요</p>
@@ -993,18 +981,11 @@ function locked(network=false,invalid=false,retryKey,retryKeep){
       <input id="journalLink" type="password" aria-label="비밀번호" inputmode="numeric" aria-describedby="connectHint linkNote" placeholder="비밀번호" required autocomplete="off" spellcheck="false" enterkeyhint="go">
       <button type="submit" class="primary">열기</button>
     </form>
-    <label class="keepOpen"><input type="checkbox" id="keepOpen" checked autocomplete="off">항상 열기</label>
     <p id="linkNote" role="status">${invalid?'링크를 확인해 주세요.':''}</p>
     ${remembered?'<button class="sub" id="resume">기존 기록장 열기</button>':''}`}
   </section>`;
-  if(network){$('#again').onclick=()=>boot(retryKey,retryKeep);return}
+  if(network){$('#again').onclick=()=>boot(retryKey);return}
   if(remembered)$('#resume').onclick=restart;
-  const keepOpen=$('#keepOpen'),preference='doring.keepOpen';
-  // Store the checkbox choice separately from the verified journal connection.
-  try{keepOpen.checked=localStorage.getItem(preference)!=='false'}catch{}
-  keepOpen.onchange=()=>{
-    try{localStorage.setItem(preference,String(keepOpen.checked))}catch{}
-  };
   const input=$('#journalLink'),note=$('#linkNote');
   input.oninput=()=>{
     note.textContent='';
@@ -1023,7 +1004,7 @@ function locked(network=false,invalid=false,retryKey,retryKeep){
       submit.textContent='확인 중';
       const secret=link?linkKey(value):await unlockWithPassword(value);
       input.value='';
-      boot(secret,keepOpen.checked);
+      boot(secret);
     }catch(error){
       submit.disabled=input.readOnly=false;
       submit.textContent='열기';
@@ -1037,10 +1018,9 @@ function locked(network=false,invalid=false,retryKey,retryKeep){
     }
   };
 }
-async function boot(supplied,keep){
+async function boot(supplied){
   let secret=supplied;
   try{
-    let temporary;
     if(!local){
       root.innerHTML='<h1 class="entryBrand">Doring</h1>';
       if(location.hash){
@@ -1048,9 +1028,9 @@ async function boot(supplied,keep){
         history.replaceState(null,'',location.pathname+location.search);
       }
       const saved=await savedLink();
-      temporary=await savedLink(true);
       remembered=!!saved;
-      secret=secret||saved||temporary;
+      // Older tabs may still hold a one-visit connection in their history entry.
+      secret=secret||saved||await savedLink(true);
       if(!validKey(secret))return locked(false,!!secret);
       access=await digest('edit:'+secret);
       key=await crypto.subtle.importKey('raw',fromB64(secret),'AES-GCM',false,['encrypt','decrypt']);
@@ -1064,21 +1044,18 @@ async function boot(supplied,keep){
     online=true;
     const state=await readBook(true);revision=state.revision;album=state.album;
     let storageWarning='';
-    if(!local&&!remembered&&secret!==temporary){
-      const persistent=keep??await chooseStorage();
+    // Persist only after the journal has been successfully read and decrypted.
+    if(!local&&!remembered){
       try{
-        const wrapped=await wrappedLink(secret);
-        if(persistent){
-          await linkStore('put',wrapped);
-          remembered=true;
-          devices?.postMessage('connected');
-        }else{
-          // Survive reload in this history entry without saving a link in origin-wide IndexedDB.
-          history.replaceState({doringOnce:wrapped},'',location.pathname+location.search);
-        }
+        await linkStore('put',await wrappedLink(secret));
+        remembered=true;
+        devices?.postMessage('connected');
       }catch{
-        storageWarning=persistent?'연결을 저장하지 못했어요. 다음에도 전체 링크로 열어 주세요.':'새로고침하면 전체 링크가 다시 필요해요.';
+        storageWarning='이 기기에 연결을 저장하지 못했어요. 다음에 다시 인증해 주세요.';
       }
+    }
+    if(remembered&&history.state?.doringOnce){
+      history.replaceState(null,'',location.pathname+location.search);
     }
     if(preview)draft=state;
     // A new reading round, independent of app upgrades, journal data and sign-in.
@@ -1107,7 +1084,7 @@ async function boot(supplied,keep){
     if(error.status===403){
       remembered=!!(await savedLink());
       locked(false,true);
-    }else locked(true,false,secret,keep);
+    }else locked(true,false,secret);
   }
 }
 if(!local){
