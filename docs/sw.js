@@ -10,7 +10,8 @@ const artName=prefix+'art';
 const absolute=path=>new URL(path,scope).href;
 const shell=new Set([
   'index.html','title.svg','note.ttf','story.ttf','air.js','qr.js',
-  ...['favicon.svg','boot.js','globals.css','frames.js','world.js','gallery.css','gallery.js',
+  'apple-touch-icon.png','launch-1206x2622.png','icon-192.png','icon-512.png','icon-maskable.png',
+  ...['manifest.webmanifest','favicon.svg','boot.js','globals.css','frames.js','world.js','gallery.css','gallery.js',
     'editions.css','editions.js','sync.js','journal.js'].map(name=>name+'?v='+version)
 ]);
 const proposal=['act22v2.bin','act23v2.bin','sm22v2.bin','sm23v2.bin'];

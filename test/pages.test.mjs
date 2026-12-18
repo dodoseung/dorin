@@ -14,6 +14,7 @@ const pages = 'https://dodoseung.github.io/doring/'
 const origin = 'https://our21-journal.tastycalf2048.chatgpt.site'
 const api = 'https://doring-api.dodoseung.workers.dev/api/book'
 const publicFiles = [
+  'manifest.webmanifest','launch-1206x2622.png','icon-192.png','icon-512.png','icon-maskable.png','apple-touch-icon.png',
   '.nojekyll','index.html','favicon.svg','title.svg','boot.js','sync.js','sw.js','journal.js','gallery.js',
   'editions.js','qr.js','air.js','frames.js','world.js','globals.css','gallery.css','editions.css',
   'note.ttf','story.ttf','gowunbatang-LICENSE.txt','nanumpenscript-LICENSE.txt','singleday-LICENSE.txt'
@@ -57,10 +58,30 @@ test('publish only the static app and encrypted artwork', () => {
   assert.equal(ivs.size, 105)
 })
 
+test('the installed app stays in the Doring subdirectory without URL credentials', () => {
+  const html=text('index.html')
+  const manifest=JSON.parse(text('manifest.webmanifest'))
+  assert.match(html, /<title>Doring<\/title>/)
+  assert.match(html, /manifest-src 'self'/)
+  assert.match(html, /apple-mobile-web-app-title" content="Doring"/)
+  assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest\?v=album\d+"/)
+  assert.equal(manifest.display,'standalone')
+  for(const name of [manifest.name,manifest.short_name])assert.equal(name,'Doring')
+  for(const field of ['id','scope','start_url'])assert.equal(new URL(manifest[field],pages).href,pages)
+  for(const icon of [...manifest.icons,{src:'apple-touch-icon.png',sizes:'180x180'}]){
+    const bytes=read(icon.src)
+    assert.equal(bytes.toString('ascii',1,4),'PNG')
+    assert.equal(bytes.readUInt8(25),2)
+    assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),icon.sizes)
+  }
+  assert(text('journal.js').includes('비밀번호를 입력하세요'))
+  assert(!text('journal.js').includes('QR을 스캔하거나 링크를 붙여'))
+})
+
 test('client uses relative paths and a fixed API with no browser credentials', () => {
   const html = text('index.html'), js = text('journal.js')
   assert(html.includes('no-referrer') && html.includes('noindex'))
-  assert(html.includes("connect-src 'self' " + api + ";"))
+  assert(html.includes("connect-src 'self' " + api + " " + api.replace(/book$/,'unlock') + ";"))
   assert(js.includes("const bookURL='"+api+"'")&&js.includes("fetch(bookURL,") && js.includes("credentials:'omit'"))
   assert(js.includes("redirect:'error'"))
   assert(js.includes("const path='./'+album.folder") && js.includes('fetch(path,'))
@@ -83,7 +104,7 @@ test('QR generation supports direct Doring links with a throwaway key', () => {
   }
 })
 
-test('only direct Doring links open the journal', () => {
+test('the password form accepts only Doring links as a paste fallback', () => {
   const js = text('journal.js')
   const parser = js.slice(js.indexOf('const validKey='), js.indexOf('let shareURL='))
   const form = js.slice(js.indexOf('function locked('), js.indexOf('async function boot('))
@@ -94,7 +115,7 @@ test('only direct Doring links open the journal', () => {
     setAttribute: (name, value) => attrs.set(name, value),
     removeAttribute: name => attrs.delete(name)
   }
-  const fields = { '#connect': {}, '#journalLink': input, '#linkNote': {} }
+  const fields = { '#connect button': {}, '#keepOpen': {checked:false}, '#connect': {}, '#journalLink': input, '#linkNote': {} }
   const ctx = vm.createContext({
     root, $: id => fields[id], remembered: false, boot: key => opened.push(key),
     location: new URL(pages), URL, TextEncoder
@@ -103,6 +124,8 @@ test('only direct Doring links open the journal', () => {
   vm.runInContext([parser, form, 'locked()'].join('\n'), ctx)
   assert.match(root.innerHTML, /\bid=["']linkNote["'][^>]*>\s*<\//)
   const submit = value => {
+    fields['#connect button']={}
+    vm.runInContext('locked()',ctx)
     input.value = value
     input.oninput()
     assert.equal(fields['#linkNote'].textContent, '')
@@ -134,7 +157,7 @@ test('first QR visit keeps this tab separate from automatic reopening', async ()
         ${save}
         return {remembered, storageWarning}
       })()`, {
-      root, $: id => buttons[id], secret: {}, temporary: null, devices: null, local: false,
+      root, $: id => buttons[id], keep: undefined, secret: {}, temporary: null, devices: null, local: false,
       wrappedLink: async () => wrapped, location: new URL(pages),
       history: { replaceState: state => writes.push(['tab', state.doringOnce]) },
       linkStore: (action, value) => writes.push([action, value])

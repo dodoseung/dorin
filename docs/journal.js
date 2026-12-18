@@ -749,7 +749,7 @@ function previewCode(){
   addr.search='?design='+document.body.dataset.design;
   modal(`<section class="inside centered"><h2 id="heading">휴대폰에서 시안 열기</h2>
     <div class="qr">${CardQR.svg(addr.href)}</div>
-    <p class="help">연결을 저장하지 않았다면 시안을 열고 도링 전체 링크를 붙여 넣어 주세요. 시안에서 바꾼 내용은 실제 기록장에 저장되지 않아요.</p>
+    <p class="help">연결을 저장하지 않았다면 시안을 열고 비밀번호를 입력해 주세요. 시안에서 바꾼 내용은 실제 기록장에 저장되지 않아요.</p>
     <a class="primary" href="${esc(addr.href)}" target="_blank" rel="noreferrer">웹 시안 열기</a>
     ${disconnectButton()}</section>`,'share');
   if(!local)$('#disconnect').onclick=disconnect;
@@ -787,7 +787,7 @@ function disconnectButton(){
 function disconnect(){
   if(journal?.pending){errorNote('대기 중인 기록을 동기화한 뒤 연결을 해제해 주세요.');return}
   modal(`<section class="inside"><h2 id="heading">${remembered?'연결을 해제할까요?':'기록장을 닫을까요?'}</h2>
-    <p class="help">기록과 기존 QR 코드는 그대로 남아요. 다시 열려면 전체 링크나 QR 코드가 필요해요.</p>
+    <p class="help">기록과 기존 QR 코드는 그대로 남아요. 비밀번호나 기존 QR 코드로 다시 열 수 있어요.</p>
     <div class="actions"><button class="ghost" id="cancel">취소</button>
     <button class="primary" id="confirmDisconnect">${remembered?'연결 해제':'닫기'}</button></div></section>`);
   $('#cancel').onclick=close;
@@ -851,14 +851,33 @@ function restart(){
   history.replaceState(null,'',location.pathname+location.search);
   location.reload();
 }
+// Only send a verifier over HTTPS. The browser unwraps the existing 32-byte key.
+async function unlockWithPassword(pin){
+  const material=await crypto.subtle.importKey('raw',encoder.encode(pin),'PBKDF2',false,['deriveBits']);
+  const bytes=await crypto.subtle.deriveBits({
+    name:'PBKDF2',hash:'SHA-256',iterations:600000,
+    salt:encoder.encode('Doring:unlock:v1:6ec75726712d467b9d61e3d44c65d0b2')
+  },material,256);
+  const proof=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  const response=await fetch(new URL('unlock',bookURL),{
+    method:'POST',cache:'no-store',referrerPolicy:'no-referrer',credentials:'omit',redirect:'error',
+    mode:'cors',headers:{'x-journal':proof},signal:AbortSignal.timeout(12000)
+  });
+  if(!response.ok)throw Object.assign(new Error(),{status:response.status});
+  const box=fromB64((await response.json()).box);
+  const wrappingKey=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
+  const value=await crypto.subtle.decrypt({name:'AES-GCM',iv:box.slice(0,12)},wrappingKey,box.slice(12));
+  return toB64(new Uint8Array(value)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+}
 function locked(network=false,invalid=false,retryKey){
   root.innerHTML=`<h1 class="entryBrand">Doring</h1><section class="locked">
     ${network?'<p>기록장을 불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.</p><button class="primary" id="again">다시 열기</button>':`
-    <p id="connectHint">QR을 스캔하거나 링크를 붙여 넣으세요.</p>
+    <p id="connectHint">비밀번호를 입력하세요</p>
     <form id="connect" autocomplete="off">
-      <input id="journalLink" type="password" aria-label="도링 전체 링크" aria-describedby="connectHint linkNote" placeholder="도링 링크" required autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <input id="journalLink" type="password" aria-label="비밀번호" inputmode="numeric" aria-describedby="connectHint linkNote" placeholder="비밀번호" required autocomplete="off" spellcheck="false" enterkeyhint="go">
       <button type="submit" class="primary">열기</button>
     </form>
+    <label class="keepOpen"><input type="checkbox" id="keepOpen">항상 열기</label>
     <p id="linkNote" role="status">${invalid?'링크를 확인해 주세요.':''}</p>
     ${remembered?'<button class="sub" id="resume">기존 기록장 열기</button>':''}`}
   </section>`;
@@ -869,20 +888,35 @@ function locked(network=false,invalid=false,retryKey){
     note.textContent='';
     input.removeAttribute('aria-invalid');
   };
-  $('#connect').onsubmit=e=>{
+  const submit=$('#connect button');
+  $('#connect').onsubmit=async e=>{
     e.preventDefault();
+    if(submit.disabled)return;
+    const value=input.value.trim();
+    const keep=$('#keepOpen').checked;
+    // Continue accepting an existing private link pasted from the share menu.
+    const link=value.startsWith('https://');
     try{
-      const secret=linkKey(input.value);
+      if(!link&&!/^\d{6}$/.test(value))throw {status:400};
+      submit.disabled=input.readOnly=true;
+      submit.textContent='확인 중';
+      const secret=link?linkKey(value):await unlockWithPassword(value);
       input.value='';
-      boot(secret);
-    }catch{
-      note.textContent='전체 링크를 다시 붙여 넣어 주세요.';
+      boot(secret,keep);
+    }catch(error){
+      submit.disabled=input.readOnly=false;
+      submit.textContent='열기';
+      note.textContent=link?'링크를 확인해 주세요.':
+        error.status===400?'숫자 6자리를 입력해 주세요.':
+        error.status===403?'비밀번호가 맞지 않아요.':
+        error.status===429?'시도 횟수를 초과했어요. 15분 후 다시 시도해 주세요.':
+        '비밀번호를 확인할 수 없어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
       input.setAttribute('aria-invalid','true');
       input.select();
     }
   };
 }
-async function boot(supplied){
+async function boot(supplied,keep){
   let secret=supplied;
   try{
     let temporary;
@@ -910,7 +944,7 @@ async function boot(supplied){
     const state=await readBook(true);revision=state.revision;album=state.album;
     let storageWarning='';
     if(!local&&!remembered&&secret!==temporary){
-      const persistent=await chooseStorage();
+      const persistent=keep??await chooseStorage();
       try{
         const wrapped=await wrappedLink(secret);
         if(persistent){

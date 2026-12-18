@@ -193,6 +193,8 @@ header{box-shadow:none;background:none;z-index:3}
 #connect input{width:0;min-width:0;flex:1;background:transparent;border:1px solid #d4d4d4;border-radius:7px;padding:0 14px;font-size:1rem}
 #connect input:focus{outline:2px solid transparent;outline-offset:0;border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 #connect button{margin:0;padding:0 21px;min-height:48px;font-size:1rem}
+.keepOpen{display:flex;align-items:center;gap:7px;min-height:44px;margin:4px auto 0;width:min(100%,20rem);font-size:.92rem;color:#555;cursor:pointer}
+.keepOpen input{width:17px;height:17px;margin:0;accent-color:#191919}
 #linkNote:not(:empty){font-size:.875rem;line-height:1.5;margin-top:12px}
 @media(max-width:1040px){
   body{--edge:28px;--nav:75px}
@@ -261,14 +263,20 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 .locked h1{width:auto;margin:0 auto 25px;font:700 2.1rem/1.25 var(--serif);letter-spacing:-.08em}
 .locked p{color:var(--muted)}
 /* One fixed type treatment from first paint to the gallery header. */
-#book{--logo-height:114px;--logo-size:3.12rem}
+html:has(#book){background:#fff}
+#book{
+  --logo-height:114px;--logo-size:3.12rem;--top-gap:0px;
+  padding:calc(env(safe-area-inset-top,0px) + var(--top-gap)) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)
+}
+/* Leave clear space below the translucent top edge on iPhone, even when Safari reports zero inset. */
+@media(max-width:739px) and (orientation:portrait){#book{--top-gap:16px}}
 @media(max-width:1020px){#book{--logo-height:84px;--logo-size:2.62rem}}
 @media(max-width:739px){#book{--logo-height:72px;--logo-size:2.3rem}}
 @media(max-height:520px) and (orientation:landscape){#book{--logo-height:52px;--logo-size:1.82rem}}
 #book:has(>.entryBrand){background:#fff}
 #book .entryBrand{
   display:flex;align-items:center;justify-content:center;flex:0 0 var(--logo-height);margin:0;
-  font:italic 400 var(--logo-size)/1 "Baskerville","Times New Roman",serif;
+  font:italic 400 var(--logo-size)/1.2 "Baskerville","Times New Roman",serif;
   color:#121212;letter-spacing:-.036em;padding:0 .11em .11em 0
 }
 #book .entryBrand+.locked{margin:clamp(6px,14vh,144px) auto auto;background:#fff}
@@ -310,5 +318,5 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 /* Keep sync feedback visible below the answer without covering the artwork. */
 #sheet.detail #sending{grid-column:1/-1;text-align:center;color:#76502b;font-size:.9rem;line-height:1.45;word-break:keep-all;margin:8px 0 0}
 #sheet.share #offlineNote{font-size:.95rem;word-break:keep-all;text-align:center}
-#book #status{max-width:min(90vw,500px);padding:10px 14px;font-size:.94rem}
+#book #status{top:calc(var(--logo-height) + env(safe-area-inset-top,0px) + var(--top-gap) + 8px);max-width:min(90vw,500px);padding:10px 14px;font-size:.94rem}
 #book #status button{white-space:nowrap}

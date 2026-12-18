@@ -3,6 +3,8 @@ import {createHash, randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import test from 'node:test'
+import vm from 'node:vm'
+import {seal} from '../../scripts/unlock.mjs'
 import worker from '../src/index.ts'
 
 const origin = 'https://dodoseung.github.io'
@@ -17,6 +19,7 @@ function fixture(t, seed = initial) {
   const db = new DatabaseSync(':memory:')
   t.after(() => db.close())
   db.exec(schema)
+  db.exec(readFileSync(new URL('../unlock.sql',import.meta.url),'utf8'))
   if (seed) db.prepare('INSERT INTO book VALUES (1, ?, ?)').run(seed.revision, seed.payload)
   const DB = {
     prepare(sql) {
@@ -48,7 +51,7 @@ async function call(env, status, {
   assert.equal(result.headers.get('access-control-allow-origin'), allow ? origin : null)
   if (method === 'OPTIONS') {
     if (status === 204) {
-      assert.equal(result.headers.get('access-control-allow-methods'), 'GET, PUT')
+      assert.equal(result.headers.get('access-control-allow-methods'), path === '/api/unlock' ? 'POST' : 'GET, PUT')
       assert.equal(result.headers.get('access-control-allow-headers'), 'Content-Type, X-Journal')
     }
     assert.equal(await result.text(), '')
@@ -131,4 +134,46 @@ test('reject malformed, oversized and invalid updates before touching the stored
   await call(env, 413, {data: initial, headers: {'Content-Length': '1500101'}})
   await call(env, 413, {body: 'X'.repeat(1_500_101)})
   assert.deepEqual(await call(env, 200), initial)
+})
+
+test('password recovery returns only a sealed key, with an independent shared limit and no book writes', async t => {
+  const env=fixture(t)
+  const path='/api/unlock'
+  const post={path, method:'POST'}
+  const pin=String(randomBytes(4).readUInt32BE() % 1000000).padStart(6,'0')
+  const link=randomBytes(32).toString('base64url')
+  await call(env,503,post)
+  env.JOURNAL_UNLOCK=seal(pin,origin+'/doring/#'+link)
+  await call(env,204,{path,method:'OPTIONS',headers:{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'X-Journal'}})
+  await call(env,403,{...post,from:null})
+  await call(env,403,{...post,from:'https://example.org'})
+  await call(env,405,{path})
+  await call(env,403,{...post,key:pin})
+  const source=readFileSync(new URL('../../docs/journal.js',import.meta.url),'utf8')
+  const codec=source.slice(source.indexOf('const encoder='),source.indexOf('let access,key'))
+  const unlock=source.slice(source.indexOf('async function unlockWithPassword'),source.indexOf('function locked('))
+  let expected=403
+  const fetch=async (url,options)=>{
+    assert.equal(url.href,'https://doring-api.dodoseung.workers.dev/api/unlock')
+    assert.equal(options.method,'POST')
+    assert.equal(options.cache,'no-store')
+    const key=options.headers['x-journal']
+    assert.match(key,/^[0-9a-f]{64}$/)
+    const data=await call(env,expected,{...post,key})
+    return Response.json(data,{status:expected})
+  }
+  const enter=vm.runInNewContext(codec+unlock+'\nunlockWithPassword',{
+    URL,bookURL:'https://doring-api.dodoseung.workers.dev/api/book',TextEncoder,crypto,atob,btoa,AbortSignal,fetch
+  })
+  await assert.rejects(enter(pin==='000000'?'000001':'000000'),{status:403})
+  expected=200
+  assert.equal(await enter(pin),link)
+  for(let i=0;i<5;i++)await call(env,403,post)
+  expected=429
+  await assert.rejects(enter(pin),{status:429})
+  assert.deepEqual(await call(env,200),initial)
+  await env.DB.prepare('UPDATE unlock_limit SET started=?').bind(1).run()
+  expected=200
+  assert.equal(await enter(pin),link)
+  assert.deepEqual(await call(env,200),initial)
 })

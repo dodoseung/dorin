@@ -3,6 +3,7 @@ type Book = { revision: number; payload: string }
 type Env = {
   JOURNAL_CHECK: string
   JOURNAL_READ_CHECK?: string
+  JOURNAL_UNLOCK?: string
   DB: {
     prepare(query: string): {
       first<T>(): Promise<T | null>
@@ -17,17 +18,17 @@ const origin = 'https://dodoseung.github.io'
 const hexDigest = /^[0-9a-f]{64}$/
 const maxBody = 1_500_100
 
-function preflight(request: Request, headers: Headers) {
+function preflight(request: Request, headers: Headers, unlock: boolean) {
   headers.set('Vary', 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers')
   const method = request.headers.get('Access-Control-Request-Method')
   const names = (request.headers.get('Access-Control-Request-Headers') || '')
     .split(',').map(name => name.trim().toLowerCase()).filter(Boolean)
-  if (request.headers.get('Origin') !== origin || (method !== 'GET' && method !== 'PUT') ||
+  if (request.headers.get('Origin') !== origin || (unlock ? method !== 'POST' : method !== 'GET' && method !== 'PUT') ||
       names.some(name => name !== 'content-type' && name !== 'x-journal')) {
     return new Response(null, { status: 403, headers })
   }
   headers.set('Access-Control-Allow-Origin', origin)
-  headers.set('Access-Control-Allow-Methods', 'GET, PUT')
+  headers.set('Access-Control-Allow-Methods', unlock ? 'POST' : 'GET, PUT')
   headers.set('Access-Control-Allow-Headers', 'Content-Type, X-Journal')
   headers.set('Access-Control-Max-Age', '600')
   return new Response(null, { status: 204, headers })
@@ -39,15 +40,40 @@ function equalDigest(actual: string, check: string) {
   return diff === 0
 }
 
+async function proofDigest(proof: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(proof))
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+}
+
 async function permitted(request: Request, env: Env) {
   const proof = request.headers.get('x-journal') || ''
   if (!hexDigest.test(proof)) return false
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(proof))
-  const actual = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+  const actual = await proofDigest(proof)
   if (equalDigest(actual, env.JOURNAL_CHECK)) return true
   // Scheduled backups can use a separate proof that cannot update the journal.
   const readCheck = env.JOURNAL_READ_CHECK || ''
   return request.method === 'GET' && hexDigest.test(readCheck) && equalDigest(actual, readCheck)
+}
+
+// Only the verifier and a password-wrapped journal key live in the Worker secret.
+// Reserve attempts atomically before comparison, including concurrent requests.
+async function unlock(request: Request, env: Env, reply: (status:number, data?:unknown) => Response) {
+  const [check, box] = (env.JOURNAL_UNLOCK || '').split(':')
+  if (!hexDigest.test(check) || !/^[a-zA-Z0-9+/]{80}$/.test(box) || !env.DB) return reply(503)
+  const proof = request.headers.get('x-journal') || ''
+  if (!hexDigest.test(proof)) return reply(403)
+  const now = Math.floor(Date.now() / 1000)
+  const cutoff = now - 900
+  const slot = await env.DB.prepare(
+    'INSERT INTO unlock_limit (id,attempts,started) VALUES (1,1,?) ' +
+    'ON CONFLICT(id) DO UPDATE SET attempts=CASE WHEN started<=? THEN 1 ELSE attempts+1 END, ' +
+    'started=CASE WHEN started<=? THEN excluded.started ELSE started END ' +
+    'WHERE started<=? OR attempts<5'
+  ).bind(now, cutoff, cutoff, cutoff).run()
+  if (slot.meta.changes !== 1) return reply(429)
+  if (!equalDigest(await proofDigest(proof), check)) return reply(403)
+  await env.DB.prepare('UPDATE unlock_limit SET attempts=0, started=0 WHERE id=?').bind(1).run()
+  return reply(200, {box})
 }
 
 function validBook(book: unknown): book is Book {
@@ -92,11 +118,21 @@ export default {
       'Vary': 'Origin'
     })
     const reply = (status: number, data: unknown = null) => Response.json(data, { status, headers })
-    if (new URL(request.url).pathname !== '/api/book') return reply(404)
-    if (request.method === 'OPTIONS') return preflight(request, headers)
+    const path = new URL(request.url).pathname
+    const unlocking = path === '/api/unlock'
+    if (path !== '/api/book' && !unlocking) return reply(404)
+    if (request.method === 'OPTIONS') return preflight(request, headers, unlocking)
     const caller = request.headers.get('Origin')
     if (caller !== null && caller !== origin) return reply(403)
     if (caller === origin) headers.set('Access-Control-Allow-Origin', origin)
+    if (unlocking) {
+      if (caller !== origin) return reply(403)
+      if (request.method !== 'POST') {
+        headers.set('Allow', 'POST, OPTIONS')
+        return reply(405)
+      }
+      try { return await unlock(request, env, reply) } catch { return reply(503) }
+    }
     if (request.method !== 'GET' && request.method !== 'PUT') {
       headers.set('Allow', 'GET, PUT, OPTIONS')
       return reply(405)

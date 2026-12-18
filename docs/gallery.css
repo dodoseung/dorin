@@ -123,7 +123,7 @@ body[data-design=print]{--edge:clamp(32px,4.8vw,116px);--nav:114px}
 [data-design=print] #book .nav .brand{grid-column:2;justify-self:center}
 [data-design=print] #book .nav .word{display:none}
 [data-design=print] #book .nav .bookName{
-  display:block;font:italic 400 var(--logo-size)/1 var(--display);
+  display:block;font:italic 400 var(--logo-size)/1.2 var(--display);
   letter-spacing:-.036em;padding:0 .11em .11em 0
 }
 [data-design=print] #book .nav .menuIcon{left:-10px;right:auto}

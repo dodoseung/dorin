@@ -9,6 +9,12 @@
 !/docs/*.css
 !/docs/*-LICENSE.txt
 !/docs/favicon.svg
+!/docs/manifest.webmanifest
+!/docs/apple-touch-icon.png
+!/docs/launch-1206x2622.png
+!/docs/icon-192.png
+!/docs/icon-512.png
+!/docs/icon-maskable.png
 !/docs/title.svg
 !/docs/note.ttf
 !/docs/story.ttf
@@ -23,6 +29,7 @@
 !/test/*.test.mjs
 !/worker/
 !/worker/schema.sql
+!/worker/unlock.sql
 !/worker/wrangler.jsonc.template
 !/worker/src/
 !/worker/src/index.ts
@@ -30,5 +37,6 @@
 !/worker/test/*.test.mjs
 !/scripts/
 !/scripts/backup.mjs
+!/scripts/unlock.mjs
 !/scripts/backup.md
 !/server/bridge.ts

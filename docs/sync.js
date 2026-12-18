@@ -144,10 +144,24 @@
       get cached(){return cached}, get volatile(){return !!memory}};
   }
 
-  async function prepare(folder, report) {
-    if (!navigator.serviceWorker || !version) return report('unavailable');
+  // Cache the public app shell even when installed from the password screen.
+  let registration;
+  async function install() {
+    if (!window.navigator?.serviceWorker || !version) return false;
     try {
-      await navigator.serviceWorker.register('./sw.js?v='+version, {scope:'./', updateViaCache:'none'});
+      registration ||= navigator.serviceWorker.register('./sw.js?v='+version, {scope:'./', updateViaCache:'none'});
+      await registration;
+      return true;
+    } catch {
+      registration = null;
+      return false;
+    }
+  }
+  if (window.location?.protocol !== 'file:') install();
+
+  async function prepare(folder, report) {
+    if (!await install()) return report('unavailable');
+    try {
       const reg = await navigator.serviceWorker.ready;
       const channel = new MessageChannel();
       channel.port1.onmessage = ({data}) => {
