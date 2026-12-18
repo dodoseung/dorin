@@ -23,12 +23,16 @@
     return el;
   };
   const lines='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M2 8H22M2 16H22"/></svg>';
+  // Use the same mount for a drawing in the grid, search and detail viewer.
+  const tones=[0,0,1,2,3,4,1,3,2,0,4,1,3,2,0,3,1,4,2,4,1,3,4,4];
+  function tint(item){
+    return String(item.art?(tones[Number(item.art)]||0):(item.cat+1)%5);
+  }
   function decorate(button,item){
     items.set(button,item);
     const canvas=button.querySelector('canvas, .promiseLetter'), title=button.querySelector('.captionTag');
     const art=add('span','exhibit'),caption=add('span','credit');
-    const tone=[0,0,1,2,3,4,1,3,2,0,4,1,3,2,0,3,1,4,2,4,1,3,4,4][Number(item.art)]||0;
-    button.dataset.tint=String(item.art?tone:(item.cat+1)%5);
+    button.dataset.tint=tint(item);
     button.dataset.drawing=item.art?String(item.art):'letter';
     art.append(canvas);
     caption.append(title);
@@ -216,5 +220,5 @@
     if($('#next'))top.append($('#next'));
     box.prepend(top);
   }
-  window.DoringEditions={mount,decorate,place,live:!preview};
+  window.DoringEditions={mount,decorate,place,tint,live:!preview};
 })();

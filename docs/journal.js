@@ -784,7 +784,7 @@ function detail(item){
   };
   if(document.body.dataset.design==='print'){
     viewer=DorinMotion.bind({
-      item,field,neighbour,opening,busy:()=>busy,render:next=>{detail(next);return viewer},close,
+      item,field,neighbour,opening,tint:layout.tint,busy:()=>busy,render:next=>{detail(next);return viewer},close,
       copyHTML:next=>`<h2 class="motionTitle">${esc(next.title)}</h2><p class="letter">${esc(displayBody(next))}</p>`
     });
   }else if(canMove){

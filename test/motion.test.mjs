@@ -33,6 +33,7 @@ function harness(reduced=false){
     setAttribute(){}
     setPointerCapture(){}
     append(){}
+    prepend(child){this.firstChild=child}
     remove(){}
     focus(){}
     closest(){return false}
@@ -47,8 +48,9 @@ function harness(reduced=false){
   const document={querySelector:()=>sheet,querySelectorAll:()=>[],createElement:()=>new Element()}
   const {bind}=motion({document,AbortController,navigator:{},matchMedia:()=>({matches:reduced}),
     requestAnimationFrame:cb=>{raf=cb;return 1},cancelAnimationFrame:()=>raf=null,performance:{now:()=>now}})
-  const card={id:'a',art:1},second={id:'b',art:2}
-  const model=bind({item:card,opening:false,field:{warm(){},poster(){}},neighbour:()=>second,
+  const card={id:'a',art:1},second={id:'b',art:2},last={id:'c',art:5}
+  const model=bind({item:card,opening:false,field:{warm(){},poster(){}},neighbour:dir=>dir>0?second:last,
+    tint:item=>String(item.art-1),
     copyHTML:()=>'',render:()=>rendered++,busy:()=>busy,close:()=>closed++})
   function pointer(type,x,y){
     const e=new Event(type)
@@ -65,8 +67,26 @@ function harness(reduced=false){
     pointer('pointermove',dx,dy)
     pointer(event,dx,dy)
   }
-  return {sheet,drag,flush,model,lock(){busy=true},counts:()=>[rendered,closed]}
+  return {sheet,stage,pointer,drag,flush,model,lock(){busy=true},counts:()=>[rendered,closed]}
 }
+
+test('the gallery tint follows the drag in either direction and returns on cancellation',()=>{
+  const h=harness(),wash=h.stage.firstChild
+  assert.equal(h.stage.dataset.tint,'0')
+  h.pointer('pointerdown',0,0)
+  h.pointer('pointermove',-180,0)
+  assert.equal(wash.dataset.tint,'1')
+  assert.equal(wash.style.opacity,'0.5')
+  h.pointer('pointermove',90,0)
+  assert.equal(wash.dataset.tint,'4')
+  assert.equal(wash.style.opacity,'0.25')
+  h.pointer('pointercancel',90,0)
+  h.flush()
+  assert.equal(wash.style.opacity,'0')
+  assert.equal(h.stage.dataset.tint,'0')
+  assert.deepEqual(h.counts(),[0,0])
+  h.model.dispose()
+})
 
 test('previews, cancelled gestures and downward rebounds neither visit nor close an entry',()=>{
   const h=harness()

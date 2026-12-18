@@ -12,10 +12,17 @@
     return Math.abs(projected)>.26*span?-Math.sign(distance):0;
   }
 
-  function bind({item,field,neighbour,render,copyHTML,busy,close,opening}){
+  function bind({item,field,neighbour,render,copyHTML,busy,close,opening,tint}){
     const sheet=document.querySelector('#sheet');
     const $=q=>sheet.querySelector(q);
     const stage=$('.theater'),surface=$('.big,.stationery');
+    // A single stationary backdrop blends behind both moving illustrations.
+    // Its opacity follows the slide itself, including reversals and snap-back.
+    stage.dataset.tint=tint(item);
+    const wash=document.createElement('div');
+    wash.className='motionTint';
+    wash.setAttribute('aria-hidden','true');
+    stage.prepend(wash);
     const panel=$('.storyPanel'),copy=$('#storyCopy'),inside=$('.inside'),meta=$('.meta');
     const controls=[$('.dismiss'),$('#prev'),$('#next')].filter(Boolean);
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -142,6 +149,7 @@
     }
 
     function resetSlide(){
+      wash.style.opacity='0';
       adjacent?.picture.remove();adjacent?.words.remove();adjacent=null;
       surface.style.removeProperty('translate');
       copy.style.removeProperty('translate');
@@ -153,6 +161,7 @@
       const next=neighbour(dir);
       if(!next)return null;
       if(adjacent?.item===next)return adjacent;
+      wash.dataset.tint=tint(next);
       adjacent?.picture.remove();adjacent?.words.remove();
       const picture=document.createElement('div');
       picture.className='motionPicture '+(next.art?'':'stationery');
@@ -177,6 +186,7 @@
       drag=px;
       sheet.dataset.turning='';
       const t=px/span,other=t+(px?dir:next.dir);
+      wash.style.opacity=String(Math.abs(t));
       if(px)next.dir=dir;
       surface.style.translate=px+'px 0';
       next.picture.style.translate=(other*span)+'px 0';
@@ -316,7 +326,7 @@
       dispose(){
         cancelAnimationFrame(frame);events.abort();
         delete sheet.dataset.closing;delete sheet.dataset.dragging;
-        resetSlide();resetZoom();
+        resetSlide();resetZoom();wash.remove();
       }
     };
   }
