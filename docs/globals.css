@@ -193,7 +193,7 @@ header{box-shadow:none;background:none;z-index:3}
 #connect input{width:0;min-width:0;flex:1;background:transparent;border:1px solid #d4d4d4;border-radius:7px;padding:0 14px;font-size:1rem}
 #connect input:focus{outline:2px solid transparent;outline-offset:0;border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 #connect button{margin:0;padding:0 21px;min-height:48px;font-size:1rem}
-.keepOpen{display:flex;align-items:center;gap:7px;min-height:44px;margin:4px auto 0;width:min(100%,20rem);font-size:.92rem;color:#555;cursor:pointer}
+.keepOpen{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;margin:4px auto 0;width:fit-content;font-size:.92rem;color:#555;cursor:pointer}
 .keepOpen input{width:17px;height:17px;margin:0;accent-color:#191919}
 #linkNote:not(:empty){font-size:.875rem;line-height:1.5;margin-top:12px}
 @media(max-width:1040px){
@@ -269,7 +269,7 @@ html:has(#book){background:#fff}
   padding:calc(env(safe-area-inset-top,0px) + var(--top-gap)) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)
 }
 /* Leave clear space below the translucent top edge on iPhone, even when Safari reports zero inset. */
-@media(max-width:739px) and (orientation:portrait){#book{--top-gap:8px}}
+@media(max-width:739px) and (orientation:portrait){#book{--top-gap:4px}}
 @media(max-width:1020px){#book{--logo-height:84px;--logo-size:2.62rem}}
 @media(max-width:739px){#book{--logo-height:72px;--logo-size:2.3rem}}
 @media(max-height:520px) and (orientation:landscape){#book{--logo-height:52px;--logo-size:1.82rem}}

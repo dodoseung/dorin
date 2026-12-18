@@ -869,7 +869,7 @@ async function unlockWithPassword(pin){
   const value=await crypto.subtle.decrypt({name:'AES-GCM',iv:box.slice(0,12)},wrappingKey,box.slice(12));
   return toB64(new Uint8Array(value)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 }
-function locked(network=false,invalid=false,retryKey){
+function locked(network=false,invalid=false,retryKey,retryKeep){
   root.innerHTML=`<h1 class="entryBrand">Doring</h1><section class="locked">
     ${network?'<p>기록장을 불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.</p><button class="primary" id="again">다시 열기</button>':`
     <p id="connectHint">비밀번호를 입력하세요</p>
@@ -877,12 +877,18 @@ function locked(network=false,invalid=false,retryKey){
       <input id="journalLink" type="password" aria-label="비밀번호" inputmode="numeric" aria-describedby="connectHint linkNote" placeholder="비밀번호" required autocomplete="off" spellcheck="false" enterkeyhint="go">
       <button type="submit" class="primary">열기</button>
     </form>
-    <label class="keepOpen"><input type="checkbox" id="keepOpen">항상 열기</label>
+    <label class="keepOpen"><input type="checkbox" id="keepOpen" checked autocomplete="off">항상 열기</label>
     <p id="linkNote" role="status">${invalid?'링크를 확인해 주세요.':''}</p>
     ${remembered?'<button class="sub" id="resume">기존 기록장 열기</button>':''}`}
   </section>`;
-  if(network){$('#again').onclick=()=>boot(retryKey);return}
+  if(network){$('#again').onclick=()=>boot(retryKey,retryKeep);return}
   if(remembered)$('#resume').onclick=restart;
+  const keepOpen=$('#keepOpen'),preference='doring.keepOpen';
+  // Store the checkbox choice separately from the verified journal connection.
+  try{keepOpen.checked=localStorage.getItem(preference)!=='false'}catch{}
+  keepOpen.onchange=()=>{
+    try{localStorage.setItem(preference,String(keepOpen.checked))}catch{}
+  };
   const input=$('#journalLink'),note=$('#linkNote');
   input.oninput=()=>{
     note.textContent='';
@@ -893,7 +899,6 @@ function locked(network=false,invalid=false,retryKey){
     e.preventDefault();
     if(submit.disabled)return;
     const value=input.value.trim();
-    const keep=$('#keepOpen').checked;
     // Continue accepting an existing private link pasted from the share menu.
     const link=value.startsWith('https://');
     try{
@@ -902,7 +907,7 @@ function locked(network=false,invalid=false,retryKey){
       submit.textContent='확인 중';
       const secret=link?linkKey(value):await unlockWithPassword(value);
       input.value='';
-      boot(secret,keep);
+      boot(secret,keepOpen.checked);
     }catch(error){
       submit.disabled=input.readOnly=false;
       submit.textContent='열기';
@@ -977,7 +982,7 @@ async function boot(supplied,keep){
     if(error.status===403){
       remembered=!!(await savedLink());
       locked(false,true);
-    }else locked(true,false,secret);
+    }else locked(true,false,secret,keep);
   }
 }
 if(!local){

@@ -143,6 +143,33 @@ test('the password form accepts only Doring links as a paste fallback', () => {
   assert.deepEqual(opened, [key, key, key])
 })
 
+test('the password screen remembers the checkbox before login without saving credentials', () => {
+  const js = text('journal.js')
+  const form = js.slice(js.indexOf('function locked('), js.indexOf('async function boot('))
+  const stored = new Map()
+  const storage = {getItem: key => stored.get(key), setItem: (key,value) => stored.set(key,value)}
+  function open(localStorage) {
+    const root = {}, box = {checked:true}
+    const fields = {'#keepOpen':box, '#connect':{}, '#journalLink':{}, '#linkNote':{}, '#connect button':{}}
+    vm.runInNewContext(form+'\nlocked()', {root, $: id => fields[id], remembered:false, localStorage})
+    assert.match(root.innerHTML, /id="keepOpen" checked/)
+    return box
+  }
+  const first=open(storage)
+  assert.equal(first.checked,true)
+  assert.equal(stored.size,0)
+  for (const checked of [false,true]) {
+    const box=open(storage)
+    box.checked=checked
+    box.onchange()
+    assert.deepEqual([...stored],[['doring.keepOpen',String(checked)]])
+    assert.equal(open(storage).checked,checked)
+  }
+  const blocked=open(undefined)
+  blocked.checked=false
+  assert.doesNotThrow(()=>blocked.onchange())
+})
+
 test('first QR visit keeps this tab separate from automatic reopening', async () => {
   const js = text('journal.js')
   const prompt = js.slice(js.indexOf('function chooseStorage()'), js.indexOf('function restart()'))
