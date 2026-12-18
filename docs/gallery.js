@@ -38,6 +38,62 @@
   function mount(options){
     api=options;
     const nav=$('.nav'),toolbar=$('.tools'),brand=$('.brand h1'),menu=add('button','menuIcon');
+    const shell=$('#viewport'),cast=$('#cast'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
+    const moving=new Set();
+    let focused;
+    function stopMotion(){
+      for(const animation of moving)animation.cancel();
+      moving.clear();
+    }
+    function animate(el,frames,duration){
+      if(reduce.matches||!el.animate)return;
+      const animation=el.animate(frames,{duration,easing:'cubic-bezier(.23,.72,.27,1)'});
+      moving.add(animation);
+      animation.onfinish=animation.oncancel=()=>moving.delete(animation);
+    }
+    reduce.addEventListener('change',stopMotion);
+    window.addEventListener('resize',stopMotion);
+    cast.addEventListener('focusin',e=>focused=e.target.closest('.figure'));
+    cast.addEventListener('click',stopMotion,true);
+
+    function changeGrid(cards,choice){
+      const bounds=shell.getBoundingClientRect();
+      const before=cards.map(card=>card.getBoundingClientRect());
+      // Prefer the card just closed. If the reader scrolled away, anchor the
+      // first drawing that's at least half visible, not a clipped caption.
+      const visible=r=>r.top+r.width/2>=bounds.top&&r.top+r.width/2<=bounds.bottom;
+      let pivot=cards.indexOf(focused);
+      if(pivot<0||!visible(before[pivot]))pivot=before.findIndex(visible);
+      if(pivot<0)pivot=Math.max(0,before.findIndex(r=>r.top+r.width>bounds.top));
+      const atTop=shell.scrollTop<1&&pivot===0;
+      setColumns(choice);
+      $('#meadow').classList.remove('singleColumn');
+      if(shell.hidden||!cards.length)return;
+      api.field.fit();
+      const anchor=cards[pivot].getBoundingClientRect();
+      const y=before[pivot].top+(before[pivot].width-anchor.width)/2;
+      const top=Math.max(bounds.top+10,Math.min(y,bounds.bottom-anchor.height-10));
+      shell.scrollTop=atTop?0:shell.scrollTop+anchor.top-top;
+      if(reduce.matches)return;
+
+      const after=cards.map(card=>card.getBoundingClientRect());
+      const compact=choice==='3'?after:before;
+      const spacing=compact.reduce((height,r)=>Math.max(height,r.height),0)+10;
+      const outside=r=>r.bottom<=bounds.top||r.top>=bounds.bottom;
+      // Separate neighbouring pieces vertically before widening them. Reverse
+      // the same route on the way back to the contact sheet.
+      cards.forEach((card,i)=>{
+        const from=before[i],to=after[i],small=compact[i];
+        if(!to.width||(outside(from)&&outside(to)))return;
+        const frame=({left,top,width})=>({
+          transformOrigin:'0 0',
+          transform:`translate(${left-to.left}px,${top-to.top}px) scale(${width/to.width})`
+        });
+        const lane={left:small.left,width:small.width,top:compact[pivot].top+(i-pivot)*spacing};
+        animate(card,[frame(from),{...frame(lane),offset:choice==='3' ? .67 : .33},frame(to)],420);
+        animate(card.querySelector('.credit'),[{opacity:0},{opacity:0,offset:.67},{opacity:1}],420);
+      });
+    }
     brand.setAttribute('aria-label','dorin');
     brand.innerHTML='<button type="button" class="bookName" aria-label="dorin 약속 1열 그림 보기">dorin</button>';
     function setColumns(choice){
@@ -46,6 +102,8 @@
       try{if(!preview)localStorage.setItem(columnsKey,choice)}catch{}
     }
     brand.querySelector('.bookName').onclick=()=>{
+      stopMotion();
+      focused=null;
       setColumns('1');
       api.openHome();
     };
@@ -96,6 +154,7 @@
       }
     };
     menu.onclick=()=>{
+      stopMotion();
       syncGrid();
       for(const b of panel.querySelectorAll('[data-open]')){
         const tab=$('#'+b.dataset.open);
@@ -104,6 +163,7 @@
       }
       for(const b of panel.querySelectorAll('[data-look]'))b.setAttribute('aria-pressed',String(b.dataset.look===active));
       panel.showModal();
+      animate(panel,[{opacity:0,transform:'translateY(6px) scale(.965)'},{opacity:1,transform:'none'}],210);
     };
     panel.onclick=e=>{
       if(e.target===panel){
@@ -113,6 +173,7 @@
       }
       const b=e.target.closest('button');
       if(!b)return;
+      stopMotion();
       panel.close();
       if(b.dataset.open)$('#'+b.dataset.open).click();
       // A selected view is not a toggle. Keep an active search intact.
@@ -122,23 +183,21 @@
       }
       const choice=b.dataset.columns;
       if(!choice&&(!preview||!b.dataset.look||b.dataset.look===active))return;
-      const shell=$('#viewport'),all=[...document.querySelectorAll('#cast .figure')];
-      // Keep the first visible drawing in view when the number of rows changes.
+      const all=[...cast.querySelectorAll('.figure')];
+      if(choice){
+        if(choice!==columns)changeGrid(all,choice);
+        if(shell.hidden)index.click();
+        return;
+      }
+      // Keep the first visible drawing when switching preview designs.
       const stop=shell.getBoundingClientRect().top;
       const anchor=shell.scrollTop>0&&all.find(el=>el.getBoundingClientRect().bottom>stop+50);
-      if(choice){
-        if(choice!==columns)setColumns(choice);
-        else if(!shell.hidden)return;
-        $('#meadow').classList.remove('singleColumn');
-        if(shell.hidden){index.click();return}
-      }else{
-        active=b.dataset.look;
-        document.body.dataset.design=active;
-        all.forEach(el=>decorate(el,items.get(el)));
-      }
+      active=b.dataset.look;
+      document.body.dataset.design=active;
+      all.forEach(el=>decorate(el,items.get(el)));
       api.field.fit();
       if(anchor)shell.scrollTop=anchor.offsetTop;
-      if(!choice&&location.protocol!=='file:'){
+      if(location.protocol!=='file:'){
         const next=new URL(location.href);
         next.searchParams.set('design',active);
         history.replaceState(history.state,'',next);

@@ -479,6 +479,44 @@
         renderPair(ctx,a.img,id,a.time,bw*.5,foot,artW,artH);
       }
     }
+    // Use the gallery pose until the large atlas arrives. One-way scenes
+    // still start at the beginning, including the question and the answer.
+    function firstPose(id){
+      if(id===12||(!preference.matches&&[8,18,19,22,23].includes(id)))return 0;
+      if(!preference.matches&&!shell.hidden)return actors.find(a=>a.item.art===id)?.time??representative(id);
+      return representative(id);
+    }
+    function drawPose(canvas,img,id,time){
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      if(!w||!h)return;
+      const ctx=bitmap(canvas,w,h,cl(1440/w,1,2));
+      const size=min(w/9,h/9.15)*512/heads[id];
+      renderPair(ctx,img,id,time,w/2,h*.5+size*.5+(h-size)*.065,size,size);
+      canvas.classList.add('shown');
+    }
+    // A neighbour can be dragged into view without starting a second film
+    // or advancing the reader's progress.
+    function poster(canvas,id){
+      const paint=img=>{
+        if(canvas.isConnected)drawPose(canvas,img,id,firstPose(id));
+      };
+      const small=actors.find(a=>a.item.art===id)?.img;
+      if(small)paint(small);
+      take('act'+id).then(paint).catch(()=>{});
+    }
+    function warm(id){
+      if(id&&!actors.some(a=>a.item.art===id&&a.img))take('act'+id).catch(()=>{});
+    }
+    function matchCard(){
+      if(!movie?.actor||shell.hidden)return;
+      const a=actors.find(a=>a.item.art===movie.id);
+      if(!a?.pos)return;
+      heroPaused=true;
+      a.time=stageTime;
+      if(!a.img){a.img=movie.actor;a.button.classList.add('ready')}
+      dirty=true;
+      paintBoard(0);
+    }
     function paintMovie(){
       const m=movie;
       if(!m||!m.c.isConnected)return;
@@ -487,37 +525,36 @@
       const frame=frameNumber(m.id,stageTime);
       if(!dirty&&!m.still&&m.frame===frame)return;
       m.frame=frame;
-      const ctx=bitmap(m.c,w,h,cl(1440/w,1,2));
       const id=m.id;
       if(m.still){
         if(m.art){
+          const ctx=bitmap(m.c,w,h,cl(1440/w,1,2));
           ctx.drawImage(m.art,0,0,w,h);
           window.StoryAir?.painting(ctx,id,stageTime,w,h);
         }
-      }else if(m.actor){
-        const head=min(w/9.0,h/9.15);
-        const size=head*512/heads[id];
-        renderPair(ctx,m.actor,id,stageTime,w/2,h*.5+size*.5+(h-size)*.065,size,size);
-      }
+      }else if(m.actor)drawPose(m.c,m.actor,id,stageTime);
       m.c.classList.toggle('shown',Boolean(m.still?m.art:m.actor));
     }
     function film(canvas,id,still=false,reset=true,preview=false){
-      // The first cheer holds until the three-second confirmation closes.
+      // The first cheer holds until the confirmation closes.
       // Opening the archived card plays the whole loop.
       const accepting=id===23&&movie?.id===22&&movie.c===canvas;
       if(reset){
         heroPaused=preference.matches;
-        const beginsAtRest=id===12||(!heroPaused&&(id===18||id===22||id===23));
-        stageTime=beginsAtRest?0:representative(id);
+        stageTime=firstPose(id);
       }
       movie={c:canvas,id,still,accepting,actor:null,art:null};
       canvas.closest('.theater')?.classList.toggle('original',still);
       const m=movie;
+      if(!still&&!accepting){
+        m.actor=actors.find(a=>a.item.art===id)?.img||null;
+        if(m.actor)paintMovie();
+      }
       const needed=still?[[String(id),'art']]:[[(preview?'sm':'act')+id,'actor']];
       for(const [name,field] of needed)take(name).then(img=>{
         if(m!==movie)return;
-        m[field]=img;dirty=true;
-      }).catch(()=>{if(m===movie)m.c.closest('.theater')?.classList.add('failed')});
+        m[field]=img;dirty=true;paintMovie();
+      }).catch(()=>{if(m===movie&&!m[field])m.c.closest('.theater')?.classList.add('failed')});
       if(id===22&&!still)take('act23').catch(()=>{});
       dirty=true;
     }
@@ -528,6 +565,7 @@
       if(!dirty&&((showMovie?heroPaused:paused||shell.hidden)||now-last<(showMovie?32:49))){if(now-last>90)last=now;return;}
       const dt=min(.08,(now-last)/1000);last=now;
       if(showMovie){
+        if(dirty&&!shell.hidden&&$('#sheet').hasAttribute('data-closing'))paintBoard(0);
         // Waiting for the sheet must not skip any part of the gesture.
         if((movie.id===18||movie.id===22||movie.id===23)&&!movie.still&&!movie.actor){dirty=false;return}
         if(!heroPaused)stageTime=movie.accepting?min(stageTime+dt,representative(23)):stageTime+dt;
@@ -545,7 +583,7 @@
     new ResizeObserver(()=>{dirty=true}).observe($('#sheet'));
     preference.addEventListener('change',()=>{paused=heroPaused=preference.matches;dirty=true});
     requestAnimationFrame(loop);
-    return {show,film,end(){movie=null;dirty=true},get stopped(){return heroPaused},toggle(){heroPaused=!heroPaused;dirty=true},fit};
+    return {show,film,poster,warm,matchCard,end(){movie=null;dirty=true},get stopped(){return heroPaused},toggle(){heroPaused=!heroPaused;dirty=true},fit};
   }
   window.StoryField={create,letter,heads,representative,renderPair,sheetAlpha};
 })();

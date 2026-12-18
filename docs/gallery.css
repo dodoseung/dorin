@@ -366,3 +366,52 @@ body[data-design=print]{--edge:clamp(32px,4.8vw,116px);--nav:114px}
 /* Double taps should not zoom the open card while a third tap is pending. */
 #sheet.detail #dialogInner{touch-action:manipulation}
 #sheet.detail .actions #record:disabled{opacity:1;background:#393633;color:white}
+
+/* The artbook's image area handles paging and downward dismissal.
+   Text remains a native scroll area, including when motion is reduced. */
+[data-design=print] #sheet.detail{transform-origin:0 0}
+[data-design=print] #sheet.detail::backdrop{opacity:var(--veil,1)}
+[data-design=print] #cast .exhibit.motionOrigin{visibility:hidden}
+[data-design=print] #sheet.detail .theater,
+[data-design=print] #sheet.detail .theater :is(.big,.stationery){
+  touch-action:pinch-zoom;user-select:none;-webkit-user-select:none;cursor:grab
+}
+[data-design=print] #sheet.detail[data-dragging] .theater :is(.big,.stationery){cursor:grabbing}
+[data-design=print] #sheet.detail .theater button{z-index:1}
+[data-design=print] #sheet.detail .dismiss{z-index:2}
+[data-design=print] #sheet.detail .motionPicture,
+[data-design=print] #sheet.detail .motionCopy{
+  position:absolute;inset:0;overflow:hidden;pointer-events:none
+}
+[data-design=print] #sheet.detail .theater canvas.shown{transition:none}
+[data-design=print] #sheet.detail[data-turning] .storyPanel{overflow:hidden}
+[data-design=print] #sheet.detail[data-turning] #readMore{visibility:hidden}
+[data-design=print] #sheet.detail .motionTitle{
+  font-size:1.5rem;line-height:var(--title-line);margin:0 0 var(--story-gap);
+  word-break:keep-all;overflow-wrap:anywhere
+}
+@media(max-width:360px){
+  [data-design=print] #sheet.detail .motionTitle{font-size:1.375rem}
+}
+@media(pointer:coarse){
+  [data-design=print] #sheet.detail :is(.dismiss,#prev,#next)::after{
+    content:'';position:absolute;inset:-6px;border-radius:50%
+  }
+}
+@media(prefers-reduced-motion:no-preference){
+  [data-design=print] #cast .exhibit{transition:transform .22s ease-out}
+  [data-design=print] #cast .figure:active .exhibit{transform:scale(.96);transition-duration:85ms}
+  [data-design=print] #sheet.detail :is(.dismiss,#prev,#next,.actions button){
+    transition:scale .18s ease,background-color .22s ease
+  }
+  [data-design=print] #sheet.detail :is(.dismiss,#prev,#next,.actions button):active{
+    scale:.94;transition-duration:70ms
+  }
+  [data-design=print] #sheet.detail #record.confirmed{background:#456549}
+  [data-design=print] #sheet.detail #record.confirmed svg{animation:confirmMark .3s ease-out}
+}
+@keyframes confirmMark{
+  from{transform:scale(.68);opacity:.45}
+  60%{transform:scale(1.16)}
+  to{transform:scale(1);opacity:1}
+}

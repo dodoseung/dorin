@@ -80,6 +80,7 @@ function complete(item){
     const button=$('#record');
     const special=isProposal(item);
     button.innerHTML=icon('check',19)+(special?'승낙했어요':'완료했어요');
+    button.classList?.add('confirmed');
     if(special){
       $('#storyCopy .letter').textContent=displayBody(next);
       field.film($('.theater canvas'),proposalArt(next));
@@ -567,10 +568,14 @@ function start(){
   $('#query').oninput=e=>{query=e.target.value.trim().toLowerCase();draw()};
   $('#clear').onclick=()=>{query='';$('#query').value='';draw();$('#query').focus()};
   $('#query').onkeydown=e=>{if(e.key==='Escape')$('#clear').click()};
-  $('#sheet').oncancel=e=>{if(busy)e.preventDefault()};
-  $('#sheet').onclick=e=>{if(e.target===$('#sheet')&&!busy)close()};
+  $('#sheet').oncancel=e=>{
+    if(busy||viewer)e.preventDefault();
+    if(!busy)viewer?.dismiss();
+  };
+  $('#sheet').onclick=e=>{if(e.target===$('#sheet')&&!busy)dismiss()};
   $('#sheet').onclose=()=>{
     if($('#sheet').open)return;
+    clearViewer();
     copyObserver.disconnect();field.end();document.body.classList.remove('modal');
     $('#dialogInner').replaceChildren();
     if(progress.ready(album.items))draw();
@@ -675,7 +680,18 @@ function draw(){
 }
 const trashButton=`<button type="button" id="trash" aria-label="약속 삭제" title="약속 삭제">${icon('trash',18)}</button>`;
 const xbtn=`<button class="dismiss square" aria-label="닫기" type="button">${icon('close',23)}</button>`;
+let viewer;
+function clearViewer(){
+  viewer?.dispose();
+  viewer=null;
+}
+function dismiss(){
+  if(busy)return;
+  if(viewer)viewer.dismiss();
+  else close();
+}
 function modal(html,cls=''){
+  clearViewer();
   copyObserver.disconnect();
   const d=$('#sheet');
   d.className=cls;
@@ -689,13 +705,13 @@ function modal(html,cls=''){
     note.textContent='시안에서 바꾼 내용은 실제 기록장에 저장되지 않아요.';
     d.querySelector('.inside')?.append(note);
   }
-  $('.dismiss',d).onclick=close;
+  $('.dismiss',d).onclick=dismiss;
   if(!d.open)d.showModal();
   d.scrollTop=0;
   hydratePictures();
   document.body.classList.add('modal');
 }
-function close(){ $('#sheet').close() }
+function close(){clearViewer();$('#sheet').close()}
 
 // Keep longer entries and completed memories readable in the same frame.
 function syncReading(){
@@ -711,6 +727,7 @@ function syncReading(){
 }
 const copyObserver=new ResizeObserver(syncReading);
 function detail(item){
+  const opening=!$('#sheet').open;
   const canMove=shown.length>1;
   modal(`<div class="theater">
     ${item.art?`<div class="big">
@@ -761,8 +778,17 @@ function detail(item){
     $('#edit').onclick=()=>edit(item);
     if(item.done)$('#undo').onclick=()=>restore(item);
   }
-  if(canMove){
-    const shift=dir=>{const i=shown.findIndex(e=>e.id===item.id);detail(shown[(i+dir+shown.length)%shown.length])};
+  const neighbour=dir=>{
+    const i=shown.findIndex(other=>other.id===item.id);
+    if(i>=0&&shown.length>1)return shown[(i+dir+shown.length)%shown.length];
+  };
+  if(document.body.dataset.design==='print'){
+    viewer=DorinMotion.bind({
+      item,field,neighbour,opening,busy:()=>busy,render:next=>{detail(next);return viewer},close,
+      copyHTML:next=>`<h2 class="motionTitle">${esc(next.title)}</h2><p class="letter">${esc(displayBody(next))}</p>`
+    });
+  }else if(canMove){
+    const shift=dir=>{const next=neighbour(dir);if(next&&!busy)detail(next)};
     $('#prev').onclick=()=>shift(-1);$('#next').onclick=()=>shift(1);
     let first;
     const swipe=$('.theater .big, .theater .stationery');

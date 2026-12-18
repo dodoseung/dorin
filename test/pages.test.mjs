@@ -15,7 +15,7 @@ const retired = 'https://dodoseung.github.io/doring/'
 const api = 'https://doring-api.dodoseung.workers.dev/api/book'
 const publicFiles = [
   'manifest.webmanifest','launch-1206x2622.png','icon-192.png','icon-512.png','icon-maskable.png','apple-touch-icon.png',
-  '.nojekyll','index.html','favicon.svg','title.svg','boot.js','sync.js','sw.js','journal.js','gallery.js',
+  '.nojekyll','index.html','favicon.svg','title.svg','boot.js','motion.js','sync.js','sw.js','journal.js','gallery.js',
   'editions.js','qr.js','air.js','frames.js','world.js','globals.css','gallery.css','editions.css',
   'note.ttf','story.ttf','gowunbatang-LICENSE.txt','nanumpenscript-LICENSE.txt','singleday-LICENSE.txt'
 ]
