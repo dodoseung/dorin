@@ -229,7 +229,7 @@
         paths.push(`M${run.index + 4} ${y + 4}h${width}v1h-${width}z`);
       }
     });
-    return `<svg width="45mm" height="45mm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges" role="img" aria-label="도링 웹페이지 QR 코드"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="${paths.join("")}"/></svg>`;
+    return `<svg width="45mm" height="45mm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges" role="img" aria-label="dorin 웹페이지 QR 코드"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="${paths.join("")}"/></svg>`;
   }
 
   // Validate with URL but retain the exact string, including fragment and escapes.

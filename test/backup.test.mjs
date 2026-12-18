@@ -109,7 +109,7 @@ test('configuration rejects public files, unknown hosts, extra secrets and repos
   assert.equal(state.calls, 0)
 })
 
-test('production backups send the proof only to the exact Doring Worker endpoint', async t => {
+test('production backups send the proof only to the exact dorin Worker endpoint', async t => {
   const { state, file, changeConfig } = await fixture(t)
   const endpoint = 'https://doring-api.dodoseung.workers.dev/api/book'
   const calls = []

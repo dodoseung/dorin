@@ -19,7 +19,7 @@ test('retired endpoint never forwards an old proof, reads a body or acknowledges
     assert.equal(response.headers.has('Location'),false)
     assert.equal(request.bodyUsed,false)
     const data = await response.json()
-    assert.equal(data.url,pages+'/doring/')
+    assert.equal(data.url,pages+'/dorin/')
     assert(!JSON.stringify(data).includes(proof))
   }
   assert.equal(outbound.mock.callCount(),0)

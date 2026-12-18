@@ -101,7 +101,7 @@
   function brand(){
     const logo=$('.brand h1'),lovers=$('.lovers');
     logo.innerHTML=(current==='book'?sprig:current==='night'?moon:'')+
-      '<span class="bookTitle">도링</span>'+(current==='book'?sprig:current==='post'?plane:'');
+      '<span class="bookTitle">dorin</span>'+(current==='book'?sprig:current==='post'?plane:'');
     lovers.replaceChildren(document.createTextNode(api.people[0]));
     lovers.insertAdjacentHTML('beforeend',svg('16 14',heart));
     lovers.append(document.createTextNode(api.people[1]));

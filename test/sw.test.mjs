@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import vm from 'node:vm'
 
-const root='https://example.org/doring/'
+const root='https://example.org/dorin/'
 const docs=new URL('../docs/',import.meta.url)
 const source=readFileSync(new URL('sw.js',docs),'utf8')
 const folder='a'.repeat(32)
@@ -115,7 +115,7 @@ test('other projects, journal data, unknown asset versions and non-GET requests 
   }
   assert.equal(app.get(root+'api/book','navigate'),undefined)
   assert.equal(app.get('https://example.org/qr.js'),undefined)
-  assert.equal(app.get('https://other.example.org/doring/qr.js'),undefined)
+  assert.equal(app.get('https://other.example.org/dorin/qr.js'),undefined)
   assert.equal(app.get(root+'qr.js','same-origin','PUT'),undefined)
   assert.equal(app.requests.length,count)
 })
@@ -140,11 +140,11 @@ test('a new release keeps encrypted artwork and other projects intact, and faile
   await app.prepare()
   app.unavailable.add(root+'journal.js?v=album40')
   await assert.rejects(app.install('album40'),/Incomplete shell/)
-  assert(app.stores.has('doring:/doring/:ui:album39'))
+  assert(app.stores.has('doring:/dorin/:ui:album39'))
   app.unavailable.clear()
   await app.install('album40')
   assert(app.stores.has('doring:/other/:ui:album39'))
-  assert(!app.stores.has('doring:/doring/:ui:album39'))
+  assert(!app.stores.has('doring:/dorin/:ui:album39'))
   app.requests.length=0
   assert.equal((await app.prepare()).at(-1).ok,true)
   assert.equal(app.requests.length,0)

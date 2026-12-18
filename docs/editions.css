@@ -283,3 +283,5 @@ body[data-design=night]{
   [data-design=night] .nav .tabs{gap:6px}
   [data-design=night] .nav .tabs button{flex:1;width:auto}
 }
+
+#book .brand .bookTitle{font:italic 400 1em/1.2 "Baskerville","Times New Roman",serif;letter-spacing:-.036em}

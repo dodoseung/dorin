@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 
 export function seal(pin, link) {
-  if (!/^\d{6}$/.test(pin) || !/^https:\/\/dodoseung\.github\.io\/doring\/#[-\w]{43}$/.test(link)) {
+  if (!/^\d{6}$/.test(pin) || !/^https:\/\/dodoseung\.github\.io\/dorin\/#[-\w]{43}$/.test(link)) {
     throw new Error('Expected a six-digit password and the complete journal link')
   }
   const key = pbkdf2Sync(pin, 'Doring:unlock:v1:6ec75726712d467b9d61e3d44c65d0b2', 600000, 32, 'sha256')

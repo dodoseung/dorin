@@ -2,7 +2,7 @@
 // journal proof or write to a second database from a pre-migration tab.
 export const dynamic = 'force-dynamic'
 const pages = 'https://dodoseung.github.io'
-const destination = pages + '/doring/'
+const destination = pages + '/dorin/'
 
 function headersFor(request: Request) {
   const headers = new Headers({
@@ -24,7 +24,7 @@ export async function OPTIONS(request: Request) {
 }
 
 function moved(request: Request) {
-  return Response.json({message:'기존 기록장이 도링으로 이전했습니다. 새로고침해 주세요.',url:destination},
+  return Response.json({message:'기존 기록장이 dorin으로 이전했습니다. 새로고침해 주세요.',url:destination},
     {status:410,headers:headersFor(request)})
 }
 export async function GET(request: Request) { return moved(request) }

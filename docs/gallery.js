@@ -22,15 +22,6 @@
     if(text)el.textContent=text;
     return el;
   };
-  // Original lettering, laid out as a single word so its rhythm is the same
-  // across phone and desktop fonts.
-  const type = `<svg aria-hidden="true" class="word" viewBox="0 0 146 45" fill="currentColor">
-    <path fill-rule="evenodd" d="M21 0H28V34H21V31C19 33.5 15.8 34.8 12.5 34.8 5.2 34.8 0 29 0 21.2S5.2 7.6 12.5 7.6C16.4 7.6 19 9 21 11.2ZM14.1 14C10.1 14 7.2 17 7.2 21.2S10.1 28.5 14.1 28.5C18.4 28.5 21 25.2 21 21.2S18.4 14 14.1 14Z"/>
-    <path fill-rule="evenodd" d="M44 7.5A13.9 13.6 0 1 0 44 34.7A13.9 13.6 0 1 0 44 7.5ZM44 13.8A6.8 7.3 0 1 1 44 28.4A6.8 7.3 0 1 1 44 13.8Z"/>
-    <path d="M60 8H67V12.4Q69.5 7.1 76 7.7V14.7C70.2 14.5 67 17.1 67 22.3V34H60ZM78 8H85V34H78Z"/>
-    <circle cx="81.5" cy="3" r="3.8"/><path d="M89 8H96V11.6Q99.1 7.5 104 7.5C110.3 7.5 113.5 11.9 113.5 18V34H106.5V19.4Q106.5 13.8 101.7 13.8Q96 13.8 96 20.4V34H89Z"/>
-    <path fill-rule="evenodd" d="M136 8H143V31Q143 45 128.5 45Q121.5 45 116.5 41L119.9 36C122.5 37.9 125.6 39 128.7 39Q136 39 136 31V29.6Q132.5 33.6 127.4 33.6C120.5 33.6 115.5 28.1 115.5 20.6S120.5 7.5 127.4 7.5Q133 7.5 136 11.4ZM129.5 13.7A6.9 6.9 0 1 0 129.5 27.5A6.9 6.9 0 1 0 129.5 13.7Z"/>
-  </svg>`;
   const lines='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M2 8H22M2 16H22"/></svg>';
   function decorate(button,item){
     items.set(button,item);
@@ -47,16 +38,16 @@
   function mount(options){
     api=options;
     const nav=$('.nav'),toolbar=$('.tools'),brand=$('.brand h1'),menu=add('button','menuIcon');
-    brand.setAttribute('aria-label','도링');
-    brand.innerHTML=type+'<span class="bookName" aria-hidden="true">Doring</span>';
+    brand.setAttribute('aria-label','dorin');
+    brand.innerHTML='<span class="bookName" aria-hidden="true">dorin</span>';
     menu.setAttribute('aria-label','메뉴 열기');
     menu.setAttribute('aria-haspopup','dialog');
     menu.innerHTML=lines;
     nav.append(menu);
     const panel=add('dialog','galleryMenu');
-    panel.setAttribute('aria-label','도링 메뉴');
+    panel.setAttribute('aria-label','dorin 메뉴');
     panel.innerHTML=`
-      <div class="menuHead"><strong>Doring</strong><button class="closeMenu" aria-label="메뉴 닫기">${api.icon('close',23)}</button></div>
+      <div class="menuHead"><strong>dorin</strong><button class="closeMenu" aria-label="메뉴 닫기">${api.icon('close',23)}</button></div>
       <div class="sets"><button data-open="wish">약속 <span></span></button><button data-open="done">이룬 약속 <span></span></button></div>
       <div class="phoneGrid" role="group" aria-label="보기 방식">
         <div class="gridOptions">

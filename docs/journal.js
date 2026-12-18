@@ -12,11 +12,12 @@ let draft;
 const storageKey='our21.paper.v1';
 const validKey=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(value);
 const bookURL='https://doring-api.dodoseung.workers.dev/api/book';
-const pages='https://dodoseung.github.io/doring/';
+const pages='https://dodoseung.github.io/dorin/';
+const previousPages='https://dodoseung.github.io/doring/';
 function linkKey(input){
   const url=new URL(CardQR.webAddress(input));
   const site=url.origin+url.pathname;
-  const known=site===pages||site===pages.slice(0,-1)||site===pages+'index.html';
+  const known=[pages,previousPages].some(base=>site===base||site===base.slice(0,-1)||site===base+'index.html');
   if(!known||!validKey(url.hash.slice(1)))throw new Error();
   return url.hash.slice(1);
 }
@@ -302,7 +303,7 @@ const icons={
   share:'M9 15l6-6M7 12l-2 2a4 4 0 0 0 6 6l3-3M10 7l3-3a4 4 0 0 1 6 6l-2 2'
 };
 function icon(name,w=21){const path=icons[name];return `<svg aria-hidden="true" width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${path.startsWith('<')?path:`<path d="${path}"/>`}</svg>`}
-const wordmark='<span class="bookTitle">Doring</span>';
+const wordmark='<span class="bookTitle">dorin</span>';
 const defaults=['여행','맛집','일상','특별한 날','기타'];
 const categories=[...defaults];
 const categoryKey=name=>name.trim().normalize('NFC').toLowerCase();
@@ -886,7 +887,7 @@ function share(){
     c.width=c.height=(matrix.length+8)*20;
     const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#000';
     matrix.forEach((row,y)=>row.forEach((v,x)=>{if(v)ctx.fillRect((x+4)*20,(y+4)*20,20,20)}));
-    const a=document.createElement('a');a.href=c.toDataURL();a.download='도링_QR.png';a.click();
+    const a=document.createElement('a');a.href=c.toDataURL();a.download='dorin_QR.png';a.click();
   };
   $('#copy').onclick=async()=>{
     try{await navigator.clipboard.writeText(shareURL);$('#copy').textContent='복사했어요'}
@@ -974,7 +975,7 @@ async function unlockWithPassword(pin){
   return toB64(new Uint8Array(value)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 }
 function locked(network=false,invalid=false,retryKey){
-  root.innerHTML=`<h1 class="entryBrand">Doring</h1><section class="locked">
+  root.innerHTML=`<h1 class="entryBrand">dorin</h1><section class="locked">
     ${network?'<p>기록장을 불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.</p><button class="primary" id="again">다시 열기</button>':`
     <p id="connectHint">비밀번호를 입력하세요</p>
     <form id="connect" autocomplete="off">
@@ -1022,7 +1023,7 @@ async function boot(supplied){
   let secret=supplied;
   try{
     if(!local){
-      root.innerHTML='<h1 class="entryBrand">Doring</h1>';
+      root.innerHTML='<h1 class="entryBrand">dorin</h1>';
       if(location.hash){
         secret=location.hash.slice(1);
         history.replaceState(null,'',location.pathname+location.search);

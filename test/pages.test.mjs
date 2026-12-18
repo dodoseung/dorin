@@ -10,7 +10,7 @@ const docs = fileURLToPath(new URL('../docs/', import.meta.url))
 const names = readdirSync(docs, { recursive: true })
 const read = file => readFileSync(path.join(docs, file))
 const text = file => read(file).toString('utf8')
-const pages = 'https://dodoseung.github.io/doring/'
+const pages = 'https://dodoseung.github.io/dorin/'
 const origin = 'https://our21-journal.tastycalf2048.chatgpt.site'
 const api = 'https://doring-api.dodoseung.workers.dev/api/book'
 const publicFiles = [
@@ -58,15 +58,21 @@ test('publish only the static app and encrypted artwork', () => {
   assert.equal(ivs.size, 105)
 })
 
-test('the installed app stays in the Doring subdirectory without URL credentials', () => {
+test('the installed app stays in the dorin subdirectory without URL credentials', () => {
   const html=text('index.html')
   const manifest=JSON.parse(text('manifest.webmanifest'))
-  assert.match(html, /<title>Doring<\/title>/)
+  assert.match(html, /<title>dorin<\/title>/)
+  assert.match(html, /<h1 class="entryBrand">dorin<\/h1>/)
+  assert.match(text('gallery.js'), /<strong>dorin<\/strong>/)
+  assert.match(text('gallery.js'), /class="bookName" aria-hidden="true">dorin</)
+  assert.match(text('editions.js'), /class="bookTitle">dorin</)
+  assert.match(text('qr.js'), /aria-label="dorin 웹페이지 QR 코드"/)
+  assert.match(text('title.svg'), /<title>dorin<\/title>/)
   assert.match(html, /manifest-src 'self'/)
-  assert.match(html, /apple-mobile-web-app-title" content="Doring"/)
+  assert.match(html, /apple-mobile-web-app-title" content="dorin"/)
   assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest\?v=album\d+"/)
   assert.equal(manifest.display,'standalone')
-  for(const name of [manifest.name,manifest.short_name])assert.equal(name,'Doring')
+  for(const name of [manifest.name,manifest.short_name])assert.equal(name,'dorin')
   for(const field of ['id','scope','start_url'])assert.equal(new URL(manifest[field],pages).href,pages)
   for(const icon of [...manifest.icons,{src:'apple-touch-icon.png',sizes:'180x180'}]){
     const bytes=read(icon.src)
@@ -92,7 +98,7 @@ test('client uses relative paths and a fixed API with no browser credentials', (
   }
 })
 
-test('QR generation supports direct Doring links with a throwaway key', () => {
+test('QR generation supports direct dorin links with a throwaway key', () => {
   const ctx = vm.createContext({TextEncoder, URL})
   new vm.Script(text('qr.js')).runInContext(ctx)
   for(const base of [pages,pages+'index.html']) {
@@ -104,7 +110,7 @@ test('QR generation supports direct Doring links with a throwaway key', () => {
   }
 })
 
-test('the password form accepts only Doring links as a paste fallback', () => {
+test('the password form accepts only dorin links as a paste fallback', () => {
   const js = text('journal.js')
   const parser = js.slice(js.indexOf('const validKey='), js.indexOf('let shareURL='))
   const form = js.slice(js.indexOf('function locked('), js.indexOf('async function boot('))
@@ -139,8 +145,8 @@ test('the password form accepts only Doring links as a paste fallback', () => {
     assert.equal(attrs.get('aria-invalid'), 'true')
     assert.equal(opened.length, 0)
   }
-  for (const base of [pages, pages + 'index.html', pages.slice(0,-1)]) submit(base + '#' + key)
-  assert.deepEqual(opened, [key, key, key])
+  for (const base of [pages, pages + 'index.html', pages.slice(0,-1), 'https://dodoseung.github.io/doring/']) submit(base + '#' + key)
+  assert.deepEqual(opened, [key, key, key, key])
 })
 
 test('password and QR entry have no storage choice and save only verified, encrypted connections', async () => {

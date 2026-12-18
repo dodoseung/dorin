@@ -16,8 +16,7 @@ body[data-design]{
 }
 #book .brand{display:flex;grid-column:1;grid-row:1;justify-self:start;width:auto;gap:0}
 #book .brand h1{display:flex;margin:0;font:inherit;letter-spacing:0;color:#121212}
-#book h1 .word{display:block;width:111px;height:auto;overflow:visible}
-#book .bookName,#book .lovers,#book .currentRoom{display:none}
+#book .lovers,#book .currentRoom{display:none}
 #book .nav .tools{
   grid-column:3;grid-row:1;justify-self:end;
   display:flex;align-items:center;gap:5px;padding-right:54px
@@ -121,8 +120,7 @@ body.reading #book .tools .backToArt{display:inline-flex;font-size:.91rem;width:
 /* Artbook: square mounts and a single centered title. */
 body[data-design=print]{--edge:clamp(32px,4.8vw,116px);--nav:114px}
 [data-design=print] #book .nav .brand{grid-column:2;justify-self:center}
-[data-design=print] #book .nav .word{display:none}
-[data-design=print] #book .nav .bookName{
+#book .nav .bookName{
   display:block;font:italic 400 var(--logo-size)/1.2 var(--display);
   letter-spacing:-.036em;padding:0 .11em .11em 0
 }
@@ -160,7 +158,6 @@ body[data-design=print]{--edge:clamp(32px,4.8vw,116px);--nav:114px}
   #book .nav .tools{padding-right:39px}
   #book .nav .menuIcon{right:-10px}
   #book .nav .tools .searchGallery{display:none}
-  #book .nav .brand .word{width:94px}
   #book .nav .tools #new{margin:0}
   #book .nav .tools .backToArt{font-size:.875rem}
   body.reading #book .nav .currentRoom{display:none}
@@ -184,13 +181,11 @@ body[data-design=print]{--edge:clamp(32px,4.8vw,116px);--nav:114px}
 }
 @media(max-width:350px){
   body[data-design]{--edge:16px}
-  #book .nav .brand .word{width:82px}
   body[data-design=white].reading #book .nav .tools #new{display:none}
 }
 @media(max-height:520px) and (orientation:landscape){
   body[data-design]{--nav:52px}
   #book .nav .tabs{display:none}
-  #book .nav .brand .word{width:75px}
   #meadow{padding-top:6px}
 }
 @media(prefers-reduced-motion:reduce){#cast button.figure:hover .exhibit{translate:none}}

@@ -6,7 +6,7 @@ import { randomBytes, subtle } from 'node:crypto'
 
 const window = {}
 vm.runInNewContext(readFileSync(new URL('../docs/sync.js', import.meta.url), 'utf8'), {
-  window, URL, document: {currentScript:{src:'https://example.org/doring/sync.js?v=album39'}}
+  window, URL, document: {currentScript:{src:'https://example.org/dorin/sync.js?v=album39'}}
 })
 const {create} = window.DoringSync
 const answer = '2026-10-01'

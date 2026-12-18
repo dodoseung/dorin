@@ -143,7 +143,7 @@ test('password recovery returns only a sealed key, with an independent shared li
   const pin=String(randomBytes(4).readUInt32BE() % 1000000).padStart(6,'0')
   const link=randomBytes(32).toString('base64url')
   await call(env,503,post)
-  env.JOURNAL_UNLOCK=seal(pin,origin+'/doring/#'+link)
+  env.JOURNAL_UNLOCK=seal(pin,origin+'/dorin/#'+link)
   await call(env,204,{path,method:'OPTIONS',headers:{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'X-Journal'}})
   await call(env,403,{...post,from:null})
   await call(env,403,{...post,from:'https://example.org'})
